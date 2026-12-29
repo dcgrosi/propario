@@ -439,7 +439,10 @@ to your Propario and nowhere else; your server then copies the pictures from the
 - **“Your AI” says the API account has no credit, or is over its per-minute limit:** top up under
   _Billing_ at your provider. New API accounts start with low per-minute limits that rise with
   use; until then, wait a minute or ask your own question, which needs less than a search for
-  more products.
+  more products. If there is no credit, you can also use _Copy question_ in _Find and ask_ without
+  an API account.
+- **“Your AI” says the API key was rejected:** it may have been deleted. Check it under
+  _Settings_ → _Your AI_.
 - **Propario does not start:** after a few seconds the page says where it stopped. **Reload**, or
   **Reset this browser** – it removes only Propario's copy in this browser; you stay signed in
   and everything is loaded again from the server.
