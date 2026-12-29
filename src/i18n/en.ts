@@ -536,11 +536,10 @@ export const en = {
     answerTable: (products: number, reqs: number) =>
       `Its answer has ${[products && `${products} ${products === 1 ? 'product' : 'products'}`, reqs && `${reqs} ${reqs === 1 ? 'requirement' : 'requirements'}`].filter(Boolean).join(' and ')} in tables.`,
     problem: {
-      key: 'Your provider did not accept the API key – it may have been deleted. Check it under Settings → Your AI.',
+      key: 'Your provider rejected the API key. Check it under Settings → Your AI.',
       model: 'Your provider does not offer this model to your key. Choose another under Settings → Your AI.',
-      credit:
-        'Your API account has no credit. A ChatGPT or Claude subscription does not include the API: top up under Billing at your provider – or use “Copy question” in “Find and ask”, which works with any subscription.',
-      rate: 'Too much at once for your API account’s per-minute limit – new accounts start low. Wait a minute, or ask your own question: it needs less than a web search.',
+      credit: 'No API credit left. Top up with your provider, or copy your question in “Find and ask” – no API account needed.',
+      rate: 'Your API has reached its per-minute limit. Wait a minute.',
       busy: 'Your AI is overloaded right now. Try again in a moment.',
       request: 'Your AI could not handle this request.',
       limit: 'Your provider refused: a limit of your API account is reached.',
