@@ -15,7 +15,9 @@ const [script, pictures] = workflow
   .split(/^ +run: \|\n/m)
   .slice(1)
   .map((part) => part.split(/^ {6}\S/m)[0].replace(/^ {10}/gm, ''))
-const passes = (body: string) => spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, BODY: body } }).status === 0
+const check = (body: string, author = 'ada') =>
+  spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { ...process.env, BODY: body, AUTHOR: author, OWNER: 'ada' } })
+const passes = (body: string, author?: string) => check(body, author).status === 0
 
 const tried = 'How I tried it: iPhone 15, Safari; the label is readable.'
 const ai = 'AI used: Claude Code, Opus 5.6, wrote the change.'
@@ -33,8 +35,10 @@ it.each([
   `${tried}\nAI used: none (typed it myself)`,
   `1. ${tried}\n2. ${ai}\n3. Independent review: Ada; nothing found.`,
   `### ${tried}\n### ${ai}\n### Independent review: none found by Ada, second look by Codex: one typo, fixed.`,
-])('accepts %j', (body) => {
-  expect(passes(body)).toBe(true)
+  `${tried}\nAI used: ChatGPT, version not shown\nIndependent review: Ada; nothing found.`,
+  `${tried}\n2. AI used: Copilot\nIndependent review: Ada; nothing found.`,
+])('accepts %j from everybody, without a warning', (body) => {
+  for (const author of ['ada', 'grace']) expect(check(body, author), author).toMatchObject({ status: 0, stdout: '' })
 })
 
 it.each([
@@ -44,11 +48,13 @@ it.each([
   'AI used: none',
   `${tried}\nAI used:`,
   `${tried}\nAI used: <which tool, for what>`,
-  `${tried}\nAI used: Claude Code, wrote the change\nIndependent review: Ada; 2 findings, fixed.`,
-  `${tried}\nAI used: ChatGPT\nIndependent review: Ada; nothing found.`,
-  `${tried}\n2. AI used: Copilot\nIndependent review: Ada; nothing found.`,
   `How I tried it:\nAI used: none`,
   `How I tried it: n/a\nAI used: none`,
+])('refuses %j from everybody', (body) => {
+  for (const author of ['ada', 'grace']) expect(passes(body, author), author).toBe(false)
+})
+
+it.each([
   `${tried}\n${ai}`,
   `${tried}\n${ai}\nIndependent review:`,
   `${tried}\n${ai}\nIndependent review: none`,
@@ -60,8 +66,14 @@ it.each([
   `${tried}\n${ai}\nIndependent review: pending`,
   `${tried}\n${ai}\n<!-- Independent review: Ada; nothing found. -->`,
   `${tried}\nAI used: none of the code, only the texts`,
-])('refuses %j', (body) => {
-  expect(passes(body)).toBe(false)
+])('without a review, refuses %j from the maintainer and only warns somebody from outside', (body) => {
+  expect(check(body)).toMatchObject({ status: 1, stdout: expect.stringContaining('::error::') })
+  expect(check(body, 'grace')).toMatchObject({ status: 0, stdout: expect.stringMatching(/^::warning::.*Independent review: <.*\n$/) })
+})
+
+it('takes the author and the owner from GitHub: a wrong or missing one would only warn the maintainer', () => {
+  expect(workflow).toContain('          AUTHOR: ${{ github.event.pull_request.user.login }}\n')
+  expect(workflow).toContain('          OWNER: ${{ github.repository_owner }}\n')
 })
 
 it('skips only Dependabot, and asks everybody else for pictures too, the maintainer included', () => {
@@ -76,10 +88,13 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(bin, { recursive: true, force: true }))
 
-const shows = (body: string, files = ['CHANGELOG.md', 'src/pages/Compare.tsx'], gh = '0', count = String(files.length)) =>
+const checkPictures = (body: string, files = ['CHANGELOG.md', 'src/pages/Compare.tsx'], gh = '0', count = String(files.length)) =>
   spawnSync('bash', ['-e', '-c', pictures], {
+    encoding: 'utf8',
     env: { PATH: `${bin}:${process.env.PATH}`, REPO: 'ada/propario', NUMBER: '1', BODY: body, FILES: files.join('\n'), GH_EXIT: gh, COUNT: count },
-  }).status === 0
+  })
+
+const screenshotWarning = { status: 0, stdout: expect.stringContaining('::warning::') }
 
 it.each([
   'Before ![before](https://github.com/user-attachments/assets/1-2) after ![](https://github.com/user-attachments/assets/3-4)',
@@ -88,8 +103,8 @@ it.each([
   'No visible change: only the order of the hooks.\r\n',
   '- **No visible change:** types only',
   'No visible change: none of the texts or colours differ',
-])('a changed screen passes with %j', (body) => {
-  expect(shows(body)).toBe(true)
+])('a changed screen passes without a warning with %j', (body) => {
+  expect(checkPictures(body)).toMatchObject({ status: 0, stdout: '' })
 })
 
 it.each([
@@ -110,17 +125,20 @@ it.each([
   '<?No visible change: types only ?>',
   '<!-- ![before](https://github.com/user-attachments/assets/1-2) -->',
   read('.github/pull_request_template.md'),
-])('a changed screen does not pass with %j', (body) => {
-  expect(shows(body)).toBe(false)
-  expect(shows(body, ['src/styles/app.css'])).toBe(false)
+])('a changed screen passes with a warning with %j', (body) => {
+  expect(checkPictures(body)).toMatchObject(screenshotWarning)
+  expect(checkPictures(body, ['src/styles/app.css'])).toMatchObject(screenshotWarning)
 })
 
 it('asks for pictures only when a screen changes, and fails when it cannot tell', () => {
-  expect(shows('', ['README.md', 'src/domain/duel.ts', 'src/i18n/en.ts', 'tests/duel.test.ts', 'docs/src/a.css'])).toBe(true)
-  expect(shows('', [], '1')).toBe(false)
-  expect(shows('', [])).toBe(false)
-  expect(shows('', ['README.md'], '0', '3000')).toBe(false)
-  expect(shows('', ['README.md'], '0', '')).toBe(false)
+  expect(checkPictures('', ['README.md', 'src/domain/duel.ts', 'src/i18n/en.ts', 'tests/duel.test.ts', 'docs/src/a.css'])).toMatchObject({
+    status: 0,
+    stdout: '',
+  })
+  expect(checkPictures('', [], '1').status).toBe(1)
+  expect(checkPictures('', []).status).toBe(1)
+  expect(checkPictures('', ['README.md'], '0', '3000').status).toBe(1)
+  expect(checkPictures('', ['README.md'], '0', '').status).toBe(1)
 })
 
 it('refuses the template as it comes, and asks for the same lines', () => {
@@ -132,6 +150,15 @@ it('refuses the template as it comes, and asks for the same lines', () => {
     .replace('**Independent review:**', '**Independent review:** Ada; nothing found.')
   expect(passes(filled)).toBe(true)
   const picture = '<img width="390" src="https://github.com/user-attachments/assets/1-2" />'
-  expect(shows(filled)).toBe(false)
-  expect(shows(filled.replace(/^\| +\| +\|$/m, `| ${picture} | ${picture} |`))).toBe(true)
+  expect(checkPictures(filled)).toMatchObject(screenshotWarning)
+  expect(checkPictures(filled.replace(/^\| +\| +\|$/m, `| ${picture} | ${picture} |`))).toMatchObject({ status: 0, stdout: '' })
+})
+
+it('refuses the release template as it comes, and takes it filled in', () => {
+  const template = read('.github/PULL_REQUEST_TEMPLATE/release.md')
+  expect(passes(template)).toBe(false)
+  const tried = template.replace('**How I tried it:**', '**How I tried it:** `npm run verify`; "What\'s new" in the demo.')
+  const ai = tried.replace('**AI used:**', '**AI used:** Claude Code, Opus 5.6')
+  expect(passes(ai)).toBe(false)
+  expect(passes(ai.replace('**Security review:**', '**Security review:** not needed, version only'))).toBe(true)
 })

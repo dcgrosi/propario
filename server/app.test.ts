@@ -11,10 +11,11 @@ import { openDatabase, type DB } from './db.ts'
 import { loadConfig } from './env.ts'
 import { useKey } from './crypto.ts'
 import { allow, resetRateLimits } from './ratelimit.ts'
-import { applyChanges, saveImage } from './store.ts'
+import { applyChanges, saveImage, sync } from './store.ts'
 import {
   cleanName,
   consumeInvite,
+  getSettings,
   createInvite,
   createSession,
   createUser,
@@ -102,6 +103,34 @@ describe('requests', () => {
     expect((await api('/api/changes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(403)
     expect((await post('/api/changes', { changes: [] }, { 'sec-fetch-site': 'cross-site' })).status).toBe(403)
     expect((await post('/api/changes', { changes: [] })).status).toBe(401) // right origin, but signed out
+  })
+
+  it('from a tab opened for one account are refused once another is signed in, and change nothing', async () => {
+    const [ada, grace] = [newId(), newId()]
+    createUser(db, { id: ada, name: 'Ada', isAdmin: true })
+    createUser(db, { id: grace, name: 'Grace', isAdmin: false })
+    const tab = (id: string) => ({ cookie: `propario=${createSession(db, grace)}`, 'propario-account': id })
+    const record = makeProject({ name: 'Written by Ada' })
+    const create = (headers: Record<string, string>) => post('/api/changes', { changes: [{ op: 'create', kind: 'projects', record }] }, headers)
+    const settings = (headers: Record<string, string>) =>
+      api('/api/me', { method: 'PATCH', headers: { 'content-type': 'application/json', origin: base, ...headers }, body: '{"settings":{"people":["Ada"]}}' })
+    for (const res of [
+      await api('/api/sync', { headers: tab(ada) }),
+      await create(tab(ada)),
+      await settings(tab(ada)),
+      await post('/api/auth/logout', {}, tab(ada)),
+    ]) {
+      expect(res.status).toBe(409)
+      expect(await res.json()).toEqual({ error: 'other-account' })
+      expect(res.headers.get('set-cookie')).toBeNull() // whoever is signed in stays so
+    }
+    expect(sync(db, grace, 0).projects).toEqual([])
+    expect(getSettings(db, grace)).toEqual({})
+    // The start asks who is signed in, and the tab of that person works.
+    expect(await (await api('/api/session', { headers: tab(ada) })).json()).toMatchObject({ user: { name: 'Grace' } })
+    expect((await create(tab(grace))).status).toBe(200)
+    // Signed out, it is the sign-in that is missing.
+    expect((await api('/api/sync', { headers: { 'propario-account': ada } })).status).toBe(401)
   })
 
   it('with a session cookie reach the data; a bad cookie does not', async () => {
@@ -771,6 +800,36 @@ describe("a guest's link", () => {
     expect((await save(token, { product: product.id, vote: 'like' })).status).toBe(429)
     for (let i = 0; i < GUEST_READS_PER_10_MIN; i++) allow(`guest-reads:${id}`, GUEST_READS_PER_10_MIN, 600_000)
     expect((await asGuest(token)).status).toBe(429)
+  })
+
+  it('becomes an invitation only for an owner who looks after the instance, and only for a guest of that comparison', async () => {
+    const { ada, owner, project, id } = await invited()
+    const body = { projectId: project.id, role: 'viewer', guestId: id }
+    const status = async (b: object, headers: Record<string, string>) => (await post('/api/invites', b, headers)).status
+    expect(await status(body, {})).toBe(401)
+    expect(await status(body, owner)).toBe(403) // the owner, but not an administrator
+    const admin = newId()
+    createUser(db, { id: admin, name: 'Admin', isAdmin: true })
+    expect(await status(body, cookie(admin))).toBe(404) // an administrator, but not the owner
+    db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(ada)
+    const other = makeProject({ name: 'Lamp' })
+    applyChanges(db, ada, [{ op: 'create', kind: 'projects', record: other }])
+    expect(await status({ ...body, projectId: other.id }, owner)).toBe(404)
+    expect(await status({ ...body, guestId: newId() }, owner)).toBe(404)
+    expect(await status({ ...body, guestId: 7 }, owner)).toBe(400)
+    expect(await status({ ...body, guestId: null }, owner)).toBe(400)
+    expect(await status({ guestId: id }, owner)).toBe(400)
+    expect(db.prepare('SELECT count(*) AS n FROM invites').get()).toEqual({ n: 0 })
+
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const made = await post('/api/invites', { ...body, label: 'Hedy' }, owner)
+    const lines = log.mock.calls.join()
+    log.mockRestore()
+    expect(((await made.json()) as { link: string }).link).toMatch(/\/join\?invite=[\w-]+&guest=1$/)
+    expect(lines).toContain(`guest=${id.slice(0, 8)}`)
+    expect(lines).not.toContain('Hedy')
+    // Notes are kept in clear, so the guest's name is not taken as one.
+    expect(await (await api('/api/invites', { headers: owner })).json()).toMatchObject([{ projectId: project.id, role: 'viewer', guestId: id, label: '' }])
   })
 
   it('logs what the owner did, without names', async () => {

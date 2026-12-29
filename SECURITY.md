@@ -22,7 +22,8 @@ switch turns a protection off, development included.
   nobody can replace it as a whole. In a shared comparison a new product brings only the entries of
   who adds it; what the owner wrote or restored while alone in it stays when they share it.
 - A guest (`server/guests.ts`) is asked about one comparison without an account. Kept are a name, sealed,
-  their verdicts and their duel, until the owner removes them or the comparison is deleted; the link's
+  their verdicts and their duel, until the owner removes them, the comparison is deleted, or they join (the name goes, the rest is
+  then their account's); the link's
   token only as a hash, for 14 days. The owner is told what guests see, the guest who sees their
   verdicts and until when. The guest's page keeps nothing in the browser but the address in its history.
 - Pictures are re-encoded in the browser before upload (which drops EXIF/XMP metadata such as
@@ -90,7 +91,8 @@ switch turns a protection off, development included.
 - New accounts only through the one-time setup link (first account, printed to the server log)
   or an administrator's single-use invitation. An invitation may take one comparison along (to
   view or edit): only its owner can create such a link, whoever redeems it first gets that access,
-  and deleting the comparison deletes the invitation.
+  and deleting the comparison deletes the invitation. It may be meant for one guest of that comparison
+  (below); it then carries no note, as notes are kept in clear and guests' names are not.
 - **Guest links.** Whoever owns a comparison can ask one person for their opinion: one link is one guest
   in one comparison. It carries a random token of 256 bits after the `#`, which browsers send to no
   server; the page sends it in a header of its own, without a cookie or session. A proxy that logs request
@@ -107,6 +109,13 @@ switch turns a protection off, development included.
   - The owner can replace the link or remove the guest at any time. The token is checked again in the
     transaction that writes, so nothing is saved after that. Unknown, ended, replaced and removed links
     all get the same "not found".
+  - A guest link never leads to an account: it works as often as it is opened and may have been passed on.
+    The owner, if also administrator, may invite a guest to join with a link of its own that works once.
+    The account gets an id of its own, and in the transaction that makes it the guest's verdicts and duel go
+    to that id and the guest ends, with the link and every invitation meant for them (`guestJoined` in
+    `server/guests.ts`): all of it or nothing (`server/guest-joins.test.ts`). The owner is told before that
+    the person will see the whole comparison and that their verdicts then count for the line-up;
+    the join page tells the person that what they said comes along. From then on it is treated like any member's.
   - A guest's id is recognisable as one (UUID version 8). Copies, restored backups and downloaded files
     take no guest's entries along, whichever page or file they come from.
   - Only what guests need can be opened to the internet
@@ -129,6 +138,9 @@ switch turns a protection off, development included.
   room: the browser composes the camera picture itself; the page never gets camera access
   (`camera=()`), and nothing of it leaves the device.
 - Session cookie `HttpOnly`, `SameSite=Strict`, `Secure` and `__Host-` prefixed on https.
+- A tab names the account it was opened for when it loads or saves data, also after signing out. If
+  another person has signed in in this browser since, the server refuses, and the tab starts anew as
+  theirs. Pictures on a page and shop pages are asked for without it; the session's own rights apply.
 - CSRF: every state-changing request must carry this instance's `Origin` (and JSON or an image).
 - All input is validated before it reaches the database (`src/shared/records.ts`): only known
   fields with the expected types, ids are UUIDs, links http(s) only (also on render), pictures
@@ -183,7 +195,8 @@ Non-root user, read-only root file system, all capabilities dropped, `no-new-pri
 memory/CPU/process limits, a health check, rotated logs, published on `127.0.0.1` only (reach it
 through the reverse proxy). Dependencies are pinned in `package-lock.json` and installed without
 lifecycle scripts; npm adds a version only once it has been out for a week (`.npmrc`). The
-runtime image contains only the server's one dependency.
+only npm packages installed on top of the base image are the `dependencies` in `package.json` and
+what those need themselves.
 
 ### Operations
 
@@ -213,6 +226,11 @@ runtime image contains only the server's one dependency.
   GitHub blocks the event the three use (`pull_request_target`) in public repositories; a policy in
   the settings allows them this event and no other, and `tests/supply-chain.test.ts` refuses it
   everywhere else.
+- All checks but those three wait for the maintainer's approval only until somebody has a first
+  change merged here (a setting of the repository). After that, code nobody has read yet may run on
+  GitHub's machines, with a token that can only read and without secrets. So green from these checks
+  proves nothing until the maintainer has read the diff, up to the last commit. Before this
+  repository ever gets a runner of its own, everybody outside needs the approval again.
 - Each released image carries a signed provenance attestation (Sigstore, via GitHub): which
   workflow built it, from which commit. `gh attestation verify` checks it
   ([docs/self-hosting.md](docs/self-hosting.md)).
@@ -226,10 +244,12 @@ A technical baseline, not a certification. Known limits:
 - The browser keeps a cached copy of what the person may see (IndexedDB, and pictures in its
   cache) for speed; signing out deletes both, and so does the next start after a session ended. Anyone with access to an unlocked, signed-in device sees what that person sees.
 - Whoever has a guest's link is that guest, the owner included. Passed on, it shows this comparison's
-  products and can change this one guest's verdicts, until it ends or is replaced.
+  products and can change this one guest's verdicts, until it ends or is replaced. Whoever first redeems a
+  guest's invitation to join gets that guest's verdicts with the account.
 - With few people, the line-up lets a guest guess: if only the owner has judged, it is what the owner
   likes or starred.
 - A guest's verdicts are part of what a member can ask their own AI about, as a letter like everyone's.
-  Snapshots of the whole instance made earlier still hold a removed guest's entries, encrypted.
+  Snapshots of the whole instance made earlier still hold a removed guest's entries, encrypted, and those of
+  one who joined under the guest's id.
 - Concurrent edits merge field by field; two people changing the same field at the same moment:
   the later one wins.

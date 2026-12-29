@@ -23,7 +23,7 @@ What a label already shows, such as "bug", needs no words. -->
 functions, and changes to stored data, the API or dependencies. Three to six lines or points. -->
 
 <details>
-<summary><b>Before and after</b></summary>
+<summary><b>Before and after (optional)</b></summary>
 
 | Before | After |
 | ------ | ----- |
@@ -31,9 +31,9 @@ functions, and changes to stored data, the API or dependencies. Three to six lin
 
 </details>
 
-<!-- A screen changed? Drag a picture into each cell, at phone width, from the demo or with invented data.
+<!-- If screenshots help show the change, drag a picture into each cell at phone width, from the demo or with invented data.
 With write access, `gh pr create --attach` uploads them too (.claude/skills/verify/SKILL.md).
-None changed: delete this fold and write "No visible change: <reason>". -->
+You can delete this fold if you have no screenshots. If the screen looks the same, you can explain why with "No visible change: <reason>". -->
 
 ### Please look at
 
@@ -48,9 +48,11 @@ Nothing special: delete this section. -->
 - **Independent review:**
 
 <!-- Answer on the same line; a check asks for it.
-How I tried it: where (phone, browser, server) and what you saw.
-AI used: "none", or the tool and its model with the version, such as "Claude Code, Opus 5.6".
+How I tried it: where (phone, browser, server) and what you saw. If the issue has "Done when" points, go
+through them and name, on the same line, any you did not check.
+AI used: "none", or the tool, and the model and version if you can see them, such as "Claude Code, Opus 5.6".
 Independent review, when AI helped: who or which AI that did not write the change, what it found, what you did about it.
+One round is enough. From outside: if you cannot get one, leave it empty; the maintainer reviews your change anyway.
 Maintainer, when it touches a file in .github/CODEOWNERS, one more: "- **Security review:** <verdict, what was found>". -->
 
 > [!NOTE]
@@ -60,11 +62,13 @@ Maintainer, when it touches a file in .github/CODEOWNERS, one more: "- **Securit
 
 ### Before you send it
 
-<!-- Tick what is true and delete what does not apply. -->
+<!-- Tick what is true and delete what does not apply.
+From outside: keep "Allow edits by maintainers" ticked. If your branch falls behind main, leave it: the maintainer
+updates it once, when the review is done. The maintainer also writes the line in CHANGELOG.md. -->
 
 - [ ] A new test fails without this change
 - [ ] Saves or loads data: I tried what happens when it stops halfway or offline
 - [ ] Changes a screen: I looked at it on phone and desktop, light and dark, English and German
 - [ ] Changes who may see or change what: `server/access.test.ts` covers it
-- [ ] The guide and `CHANGELOG.md` (_Unreleased_) say what people will notice
+- [ ] The guide says what people will notice, and so does `CHANGELOG.md` (_Unreleased_; not from outside)
 - [ ] It holds no personal data or secrets: no real names, workbooks, databases or private pictures
