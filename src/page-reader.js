@@ -178,21 +178,66 @@
     }
   }
 
+  // The text as shown, a line per block, without the parcels a product comes in ("Packstück 1",
+  // "Höhe: 10 cm"): withoutParcels in page-facts.ts, by the same rule.
+  const parcelHeading =
+    /^((packstück|paket|karton|kollo|package|parcel|box(?= ?\d{1,2} ?\(?(of|von|\/))) ?((nr|no)\.? ?|# ?)?\d{1,2}|\d{1,2}\. ?(packstück|paket|karton|kollo|package|parcel))( ?\(?(von|of|\/) ?\d{1,2}\)?)? ?(:.*)?$/i
+  const measureName = /^(länge|breite|höhe|hoehe|tiefe|gewicht|volumen|length|width|height|depth|weight|volume):?$/i
+  const label =
+    /^[\s•·*✔✓–-]{0,5}((gesamt|außen|aussen|artikel|produkt|stell|netto|product|overall|net)[- ]?)?(breite|höhe|hoehe|tiefe(\/ausladung)?|gewicht|width|height|depth|weight|maße|masse|abmessung(en)?|größe|groesse|size|dimensions|format|material|farbe|colou?r)( ?\([^()]{0,30}\))?\s{0,3}(:|(([bhtwdl] ?[x×*/] ?){1,2}[bhtwdl] ?:? ?)?(ca\.? ?)?([bhtwdl] ?:? ?)?\d)/i
+  const notTheProduct = /verpackung|packag|packst|paket|karton|display|bildschirm|screen|sitz/i
+  // Where rows stand as spans side by side, the end of one before the next: NEXT_ROW in page-facts.ts.
+  const nextRow =
+    /<\/span>(?<=:[^<>]{0,80}[^<>;:\s] ?<\/span>) ?(?=<span\b[^<>]{0,1000}> ?(?:<(?:b|strong)> ?[^<>]{0,20}(?:pack|paket|karton)|\p{L}[^<>:\d]{2,40}:))|<\/span>(?<=[^<>;:\s] ?<\/span>) ?(?=<span\b[^<>]{0,1000}> ?<span\b[^<>]{0,1000}> ?\p{L}[^<>:\d]{2,40}:)/giu
+  // Only in a block that starts with a label, and never from a parcel on: rowsOf in page-facts.ts.
+  const endsOwnRows = (row) =>
+    /verpackung|packag|packst|paket|karton|zubehör|accessor/i.test(row) || (notTheProduct.test(row) && !/\d/.test(row) && !/^[^:]{1,40}: ?\S/.test(row))
+  const rowsOf = (block) => {
+    const rows = block.split('\u0001').map((row) =>
+      row
+        .replace(/\u00ad/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    const parcel = rows.length > 1 && label.test(rows[0]) ? rows.findIndex(endsOwnRows) : 0
+    return parcel < 0 ? rows : [...rows.slice(0, parcel), rows.slice(parcel).join(' ').trim()]
+  }
+  const shownLines = (copy) => {
+    let parcel = false
+    return bare(copy)
+      .replace(/\s+/g, ' ')
+      .replace(nextRow, '\u0001')
+      .replace(/<\/?(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)(?![a-z0-9])[^<>]*>/gi, '\n')
+      .replace(/<[^<>]*>|&nbsp;/g, ' ')
+      .split('\n')
+      .flatMap(rowsOf)
+      .filter((line) => {
+        if (!line) return false
+        const short = line.length <= 60
+        if (short && parcelHeading.test(line)) parcel = true
+        else if (!parcel) return true
+        else if (!short || !(/\d/.test(line) || measureName.test(line))) {
+          parcel = short && /^[^:]{1,40}: ?\S/.test(line)
+          return true
+        }
+        return false
+      })
+  }
+
   // Dimensions named in the product's running text. Whole words in the text as shown: "Sitzhöhe"
   // is not the height, and scripts do not count.
   const dimensions = /\b(gesamt)?(breite|höhe|hoehe|tiefe|gewicht)\s*(von|:|beträgt|betraegt)?\s*(ca\.?\s*)?\d+([.,]\d+)?\s*(mm|cm|m|kg|g)\b(\s*[-–])?/gi
-  const named = (html) => {
-    const text = html.replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ')
+  const named = (copy) => {
+    const text = shownLines(copy).join(' ')
     for (const found of (text.match(dimensions) || []).slice(0, 20)) add(`<p>${found}</p>`)
   }
 
   // Size, weight, material and colour written as lines of text (labelledSpecs in page-facts.ts):
   // only a label followed by a colon or a number, so that "Breite Straße" stays where it is.
   const skip = 'header, nav, footer, aside, dialog, [role="dialog"], input, textarea, select, [contenteditable]'
-  // Nor what others wrote and what else is for sale (ELSEWHERE_NAME in page-facts.ts).
-  const elsewhere = /(^|\s)(woocommerce-|product-)?(reviews?|author|related|recommend|upsell|cross-?sell|bewertung)/i
-  const label =
-    /^[\s•·*✔✓–-]{0,5}((gesamt|außen|aussen|artikel|produkt|netto|product|overall|net)[- ]?)?(breite|höhe|hoehe|tiefe|gewicht|width|height|depth|weight|maße|masse|abmessung(en)?|größe|groesse|size|dimensions|format|material|farbe|colou?r)( ?\([^()]{0,30}\))?\s{0,3}(:|(ca\.? ?)?([bhtwdl] ?:? ?)?\d)/i
+  // Nor what others wrote, what else is for sale and the carton (ELSEWHERE_NAME in page-facts.ts).
+  const elsewhere =
+    /(^|\s)(woocommerce-|product-)?(reviews?|author|related|recommend|upsell|cross-?sell|bewertung)|(^|\s)((?!(has|with|without|no|show|hide|and|und)-)[a-z]{1,20}-){1,3}reviews(?=\s|$)|(^|\s)((?!(has|with|without|no|show|hide|and|und)-)[a-z]{1,20}-){0,3}(packaging|verpackung)(?=\s|$)/i
   const foreignPart = (n) => ['class', 'id', 'itemprop'].some((a) => elsewhere.test(n.getAttribute(a) || ''))
   const inForeignPart = (el) => {
     for (let p = el; p && p !== d.body && p !== d.documentElement; p = p.parentElement) if (foreignPart(p)) return true
@@ -202,13 +247,8 @@
     const found = []
     const seen = new Set()
     let foreign = false
-    for (const raw of bare(copy)
-      .replace(/\s+/g, ' ')
-      .replace(/<\/?(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)(?![a-z0-9])[^<>]*>/gi, '\n')
-      .replace(/<[^<>]*>|&nbsp;/g, ' ')
-      .split('\n')) {
-      const line = raw.replace(/\s+/g, ' ').trim()
-      if (!line || found.length >= 40) continue
+    for (const line of shownLines(copy)) {
+      if (found.length >= 40) break
       if (line.length <= 200 && label.test(line)) {
         const key = `${foreign} ${line}`
         if (!seen.has(key)) found.push(line)
@@ -217,7 +257,7 @@
       }
       // What follows a heading such as "Verpackung" is not the product's. Only that it does is
       // said, in our words: the page's own line stays here.
-      const heading = line.length <= 60 && !/\d/.test(line) && /verpackung|packag|paket|karton|display|bildschirm|screen|sitz/i.test(line)
+      const heading = line.length <= 60 && !/\d/.test(line) && notTheProduct.test(line)
       if (heading || foreign) found.push(heading ? 'Verpackung' : '–')
       foreign = heading
     }
@@ -229,7 +269,15 @@
   const copyOf = (el) => {
     const copy = inert.importNode(el === d.documentElement ? d.body : el, true)
     for (const n of Array.from(copy.querySelectorAll(`${PRODUCT}, ${skip}`))) n.remove()
-    for (const n of Array.from(copy.querySelectorAll('[class], [id], [itemprop]'))) if (foreignPart(n)) n.remove()
+    for (const n of Array.from(copy.querySelectorAll('[class], [id], [itemprop]')))
+      if (foreignPart(n)) {
+        // Of the carton its heading stays, in our words, for the measures that may stand behind the part.
+        const carton = ['class', 'id', 'itemprop'].some((a) => /(packaging|verpackung)(\s|$)/i.test(n.getAttribute(a) || ''))
+        const heading = inert.createElement('p')
+        heading.textContent = 'Verpackung'
+        if (carton) n.replaceWith(heading)
+        else n.remove()
+      }
     return copy
   }
   const write = (scope) => {
@@ -240,7 +288,7 @@
     sheets(scope)
     if (!outside(scope) && !inForeignPart(scope)) {
       const copy = copyOf(scope)
-      named(bare(copy))
+      named(copy)
       lines(copy)
     }
     for (const inner of products) if (ownerOf(inner.parentElement) === scope) write(inner)

@@ -189,40 +189,58 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   // … and what needs a server says so; sharing is not offered at all.
   await expect(page.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
   await page.getByRole('button', { name: 'Update picture', exact: true }).click()
   await expect(page.getByText('Not in the demo – reading shop pages needs your own account.')).toBeVisible()
   await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
 
-  // Arvika's dimension drawing: recognised as one, its front and side view found in it; the
-  // front frame is set anew by dragging across the cabinet.
+  // Arvika's dimension drawing, marked in one step: its front and side view are found in it, and
+  // under "For 3D" the frame of a view can be put right – it stays upright.
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()
   await page.getByRole('button', { name: 'Show picture 2' }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
-  await page.getByRole('button', { name: 'Set for 3D' }).click()
-  await expect(page.getByRole('heading', { name: 'What does the picture show?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.getByText('Dimension drawing: front and side view found')).toBeVisible()
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText('Dimension drawing')
+  await page.getByRole('button', { name: 'Edit picture' }).click()
   await expect(page.getByRole('button', { name: 'Dimension drawing' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText('Front view found – drag to set it anew.')).toBeVisible()
-  await page.getByRole('button', { name: 'Side view', exact: true }).click()
-  await expect(page.getByText('Side view found – drag to set it anew.')).toBeVisible()
-  await page.getByRole('button', { name: 'Front view', exact: true }).click()
-  const pic = page.locator('.pview-pic')
-  await expect.poll(() => pic.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
-  const area = (await pic.boundingBox())!
-  // The cabinet's front sits at 150–490 × 150–340 of the 640 × 480 drawing.
-  await page.mouse.move(area.x + area.width * (150 / 640), area.y + area.height * (150 / 480))
-  await page.mouse.down()
-  await page.mouse.move(area.x + area.width * (320 / 640), area.y + area.height * (250 / 480), { steps: 4 })
-  await page.mouse.move(area.x + area.width * (490 / 640), area.y + area.height * (340 / 480), { steps: 4 })
-  await page.mouse.up()
-  await expect(pic).toHaveAccessibleName(/left 23 %, top 31 %, 53 % wide, 40 % high/)
+  await page.getByRole('button', { name: 'For 3D' }).click()
+  const for3d = page.getByRole('dialog', { name: 'For 3D' })
+  const point = (name: string) => for3d.getByRole('button', { name: `Corner ${name}` })
+  const left = (name: string) => point(name).evaluate((el) => el.style.left)
+  await expect(point('top left')).toBeVisible()
+  // The cabinet's front sits at 150–490 of the drawing's 640 px.
+  expect(Math.abs(parseFloat(await left('top left')) - 23.4)).toBeLessThan(1.5)
+  await point('top left').focus()
+  await page.keyboard.press('ArrowLeft')
+  expect(await left('bottom left')).toBe(await left('top left'))
+  // The side's frame too, in one go: the front's stays as moved.
+  const movedFront = await left('top left')
+  await for3d.getByRole('button', { name: 'Side', exact: true }).click()
+  expect(parseFloat(await left('top left'))).toBeGreaterThan(70)
+  await for3d.getByRole('button', { name: 'Front', exact: true }).click()
+  expect(await left('top left')).toBe(movedFront)
   await accessible(page, 'picture for 3D')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  // Escape leads back to where it was opened.
+  await page.keyboard.press('Escape')
+  await expect(for3d).toHaveCount(0)
+  await expect(page.locator('.pimg-bar').getByRole('button', { name: 'Edit picture' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'For 3D' }).click()
+  await for3d.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(for3d).toHaveCount(0)
   await expect(page.locator('.pimg-slide .pimg-view')).toHaveText('Dimension drawing')
   // Its form, in 3D from the details: a base and a shallower top, backs against the wall.
   await page.getByRole('button', { name: 'Show in 3D' }).click()
   const one = page.getByRole('dialog', { name: 'Arvika in 3D' })
+  // Its card stands in the middle of the screen.
+  const card = (await one.locator('.model3d').boundingBox())!
+  expect(Math.abs(card.x + card.width / 2 - (await page.evaluate(() => document.documentElement.clientWidth)) / 2)).toBeLessThan(2)
   await expect(one.locator('canvas')).toHaveCount(1)
+  // How to turn and zoom is shown in symbols, and gone at the first touch.
+  await expect(one.locator('.model3d-gestures')).toBeVisible()
+  await one.locator('canvas').dispatchEvent('pointerdown')
+  await expect(one.locator('.model3d-gestures')).toHaveCount(0)
   // A finger dragged across the 3D view turns it – it never steps to the next product.
   await one.locator('canvas').evaluate((el) => {
     const at = (x: number) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 })
@@ -232,13 +250,13 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await expect(one).toBeVisible()
   await expect(page.locator('#drawer-title')).toContainText('Arvika')
   // The form was read from the drawing's side view when it was saved: the legs stand further in.
-  await one.getByRole('button', { name: 'Edit 3D model' }).click()
+  await one.getByRole('button', { name: 'Edit shape' }).click()
   await expect(one.locator('.model3d-parts li')).toHaveCount(2)
   await expect(one.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   // Reset: one piece again, saved at once. Opened again, the drawing is read anew.
   await one.getByRole('button', { name: 'Reset' }).click()
   await expect(one.locator('.model3d-parts')).toHaveCount(0)
-  await one.getByRole('button', { name: 'Edit 3D model' }).click()
+  await one.getByRole('button', { name: 'Edit shape' }).click()
   await expect(one.getByText(/Read from the side view/)).toBeVisible()
   // The size stays: the cut moves, the top part takes the rest.
   await one.locator('.model3d-parts li', { hasText: 'Part 1 (bottom)' }).getByLabel('Height').fill('50')
@@ -252,16 +270,54 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await one.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(one.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   // The photo shows Arvika from an angle: its front's corners set, it is straightened onto the front.
-  await one.getByRole('button', { name: 'Put the photo on the front' }).click()
-  await expect(page.getByRole('heading', { name: 'What does the picture show?' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Corner / })).toHaveCount(4)
-  await page.getByRole('button', { name: 'Corner top right' }).focus()
+  await one.getByRole('button', { name: 'Front photo' }).click()
+  await expect(for3d.getByRole('button', { name: /^Corner / })).toHaveCount(4)
+  // Any of the product's pictures, the main one first.
+  await expect(for3d.getByRole('button', { name: 'Use picture 1' })).toHaveAttribute('aria-pressed', 'true')
+  await for3d.getByRole('button', { name: 'Use picture 2' }).click()
+  await expect(for3d.locator('.pview-pic img')).toHaveAttribute('src', /arvika-dims/)
+  await for3d.getByRole('button', { name: 'Use picture 1' }).click()
+  // A side only looked at is not marked.
+  await for3d.getByRole('button', { name: 'Back', exact: true }).click()
+  await for3d.getByRole('button', { name: 'Front', exact: true }).click()
+  await point('top right').focus()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
+  // The picture already chosen, tapped again, keeps the corners set so far.
+  const moved = await point('top right').getAttribute('style')
+  await for3d.getByRole('button', { name: 'Use picture 1' }).click()
+  expect(await point('top right').getAttribute('style')).toBe(moved)
+  // The side in another picture: back at the front, its own picture and corners are shown.
+  await for3d.getByRole('button', { name: 'Side', exact: true }).click()
+  await for3d.getByRole('button', { name: 'Use picture 2' }).click()
+  await for3d.getByRole('button', { name: 'Front', exact: true }).click()
+  await expect(for3d.getByRole('button', { name: 'Use picture 1' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await point('top right').getAttribute('style')).toBe(moved)
   await accessible(page, 'corners of the front')
-  await page.getByRole('dialog', { name: 'What does the picture show?' }).getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(one.getByRole('button', { name: 'Put the photo on the front' })).toHaveCount(0)
+  await for3d.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(for3d).toHaveCount(0)
+  // Opened again it shows the corners as saved.
+  await one.getByRole('button', { name: 'Front photo' }).click()
+  await expect(for3d.getByRole('button', { name: 'Not for 3D' })).toBeVisible()
+  expect(Math.abs(parseFloat(await point('top right').evaluate((el) => el.style.top)) - parseFloat(moved!.split('top:')[1]))).toBeLessThan(0.1)
+  await for3d.getByRole('button', { name: 'Cancel' }).click()
   await one.getByRole('button', { name: 'Close' }).click()
+  // The drawing stayed the drawing, the photo is the front.
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText(['Front', 'Dimension drawing'])
+  // The photo marked as the drawing: no views are "found" in it, and as the main picture it stays first.
+  await page.getByRole('button', { name: 'Show picture 1' }).click()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.getByText('Marked as the dimension drawing')).toBeVisible()
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText('Dimension drawing · Front')
+  // The mark goes the same way; the real drawing gets it back.
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText('Front')
+  await page.getByRole('button', { name: 'Show picture 2' }).click()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText(['Front', 'Dimension drawing'])
   await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
 
   // Side by side, the sizes to scale: Mira is 200 cm wide where the requirements allow 180.
@@ -390,7 +446,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   // Columns of one's own are fields, reached from the table's Columns.
   await page.getByRole('tab', { name: /^Products/ }).click()
   await page.getByRole('button', { name: 'Columns' }).click()
-  await page.getByRole('button', { name: 'Add or change fields' }).click()
+  await page.getByRole('button', { name: 'Edit fields' }).click()
   await expect(page.getByRole('tab', { name: /^Fields/ })).toHaveAttribute('aria-selected', 'true')
   // The next purchase of the same kind starts with these fields and requirements, without the products.
   await page.getByRole('button', { name: 'More', exact: true }).click()
@@ -543,14 +599,24 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await inside(picture, page.locator('.pimg-stage'))
 
-  // The picture grows on hover; Escape closes the large view, not the details.
+  // In the details a click opens the pictures large: no preview on hover. The table has one.
   await page.locator('.pimg-stage').hover()
-  await expect(page.locator('dialog .thumb-preview img')).toBeVisible()
+  await expect(page.locator('.thumb-preview')).toHaveCount(0)
+  await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
+  await page.locator('tr', { hasText: 'Arvika' }).locator('.thumb').hover()
+  await expect(page.locator('.thumb-preview img')).toBeVisible()
   await page.mouse.move(0, 0)
   await expect(page.locator('.thumb-preview')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Arvika', exact: true }).click()
 
+  /** Deletes the picture shown in the details; it asks first. */
+  const deletePicture = async () => {
+    await page.getByRole('button', { name: 'Edit picture' }).click()
+    await page.getByRole('button', { name: 'Delete picture' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  }
   // A further picture (e.g. a dimension drawing): added; the gallery opens at the main picture,
-  // steps on, and its star makes another picture the main one. Escape closes only the gallery.
+  // steps on, and its menu makes another picture the main one. Escape closes only the gallery.
   const mainSrc = await picture.getAttribute('src')
   await page.locator('.pimg input[data-pick=add]').setInputFiles({ name: 'drawing.png', mimeType: 'image/png', buffer: png(600, 300) })
   await expect(page.locator('.pimg-slide')).toHaveCount(2)
@@ -590,26 +656,32 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(page.locator('.gallery-count')).toHaveText('1/2')
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.gallery-count')).toHaveText('2/2')
-  await page.getByRole('button', { name: 'Make main picture' }).click()
+  // The menu from the details is in the gallery too, for the picture shown. The picture made the
+  // main one goes to the front and stays in view.
+  const gallery = page.locator('dialog.gallery', { has: page.locator('.gallery-count') })
+  const edit = async (entry: string) => {
+    await gallery.getByRole('button', { name: 'Edit picture' }).click()
+    await gallery.locator('.menu-list').getByRole('button', { name: entry }).click()
+  }
+  await edit('Main picture')
   await expect(page.locator('.gallery-count')).toHaveText('1/2')
-  await expect(page.locator('.gallery-star')).toBeDisabled()
+  await gallery.getByRole('button', { name: 'Edit picture' }).click()
+  await expect(gallery.locator('.menu-list').getByRole('button', { name: 'Main picture' })).toHaveAttribute('aria-pressed', 'true')
   await accessible(page, 'gallery')
-  // The pictures menu from the details is in the gallery too, for the picture shown. A dialog
-  // opened from it keeps its arrow keys, and Escape closes only that dialog.
+  await page.keyboard.press('Escape')
+  await expect(gallery.locator('.menu-list')).toHaveCount(0)
+  // A dialog opened from the menu keeps its arrow keys, and Escape closes only that dialog.
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.gallery-count')).toHaveText('2/2')
-  const gallery = page.locator('dialog.gallery')
-  await gallery.getByRole('button', { name: 'Update pictures' }).click()
-  await expect(gallery.getByRole('button', { name: 'Remove picture 2' })).toBeVisible()
+  await gallery.getByRole('button', { name: 'Edit picture' }).click()
   // Adding from here opens the file picker, though its input sits in the details behind the gallery.
   const chooser = page.waitForEvent('filechooser')
   await gallery.getByRole('button', { name: 'Add picture' }).click()
   await chooser
   await expect(page.locator('.gallery-notes')).toHaveCount(0)
-  await gallery.getByRole('button', { name: 'Update pictures' }).click()
-  await gallery.getByRole('button', { name: 'Set for 3D' }).click()
+  await edit('For 3D')
   await expect(page.locator('.pview')).toBeVisible()
-  await page.locator('.pview-pic').focus()
+  await page.locator('.pview').getByRole('button', { name: 'Side', exact: true }).focus()
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('.gallery-count')).toHaveText('2/2')
   await page.keyboard.press('Escape')
@@ -623,12 +695,12 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(picture).not.toHaveAttribute('src', mainSrc!)
   await page.getByRole('button', { name: 'Show picture 2' }).click()
   await page.locator('.pimg-stage').click()
-  await page.getByRole('button', { name: 'Make main picture' }).click()
+  await edit('Main picture')
+  await expect(page.locator('.gallery-count')).toHaveText('1/2')
   await page.keyboard.press('Escape')
   await expect(picture).toHaveAttribute('src', mainSrc!)
   await page.getByRole('button', { name: 'Show picture 2' }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
-  await page.getByRole('button', { name: 'Remove picture 2' }).click()
+  await deletePicture()
   await expect(page.locator('.pimg-slide')).toHaveCount(1)
 
   // Ctrl+V anywhere in the details adds a picture – two quick pastes add two; the main picture
@@ -644,12 +716,19 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await paste('#drawer-title', 500)
   await expect(page.locator('.pimg-slide')).toHaveCount(3)
   await expect(picture).toHaveAttribute('src', mainSrc!)
+  // The one marked as the drawing goes to the end and stays in view.
+  const second = await page.locator('.pimg-slide img').nth(1).getAttribute('src')
+  await page.getByRole('button', { name: 'Show picture 2' }).click()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.locator('.pimg-slide img').nth(2)).toHaveAttribute('src', second!)
+  await expect(page.getByRole('button', { name: 'Show picture 3' })).toHaveAttribute('aria-current', 'true')
   await paste('dialog.drawer textarea >> nth=0', 300)
   await expect(page.locator('.pimg-slide')).toHaveCount(3)
   for (const n of [3, 2]) {
     await page.getByRole('button', { name: `Show picture ${n}` }).click()
-    await page.getByRole('button', { name: 'Update pictures' }).click()
-    await page.getByRole('button', { name: `Remove picture ${n}` }).click()
+    await deletePicture()
+    await expect(page.locator('.pimg-slide')).toHaveCount(n - 1)
   }
   await expect(page.locator('.pimg-slide')).toHaveCount(1)
 
@@ -674,8 +753,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await inside(shown, stage)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Show picture 2' }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
-  await page.getByRole('button', { name: 'Remove picture 2' }).click()
+  await deletePicture()
   await expect(page.locator('.pimg-slide')).toHaveCount(1)
   // A single picture is no scroll region, whatever widths the layout rounds to.
   await expect(page.locator('.pimg-track')).toHaveCSS('overflow-x', 'clip')
@@ -715,9 +793,9 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(page.getByRole('link', { name: 'Amazon' })).toHaveAttribute('href', 'https://www.amazon.de/s?k=4006381333931')
 
   // Offers: the first one starts from the product's price; a cheaper total becomes the price.
-  await page.getByRole('button', { name: '+ Offer' }).click()
+  await page.getByRole('button', { name: 'Offer', exact: true }).click()
   await expect(page.getByLabel('Price, offer 1')).toHaveValue('249')
-  await page.getByRole('button', { name: '+ Offer' }).click()
+  await page.getByRole('button', { name: 'Offer', exact: true }).click()
   await page.getByLabel('Shop, offer 2').fill('Shop B')
   await page.getByLabel('Price, offer 2').fill('199')
   await page.getByLabel('Shipping, offer 2').fill('5')
@@ -726,7 +804,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(page.getByLabel('Price', { exact: true })).toHaveValue('204')
 
   // An outside rating: a known source brings its scale, the value is converted to 0–100.
-  await page.getByRole('button', { name: '+ Source' }).click()
+  await page.getByRole('button', { name: 'Source', exact: true }).click()
   await page.getByLabel('Source, entry 1').fill('Amazon')
   await page.getByLabel('Source, entry 1').press('Tab')
   await expect(page.getByLabel('Scale, source 1')).toHaveValue('stars5')
@@ -788,7 +866,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await page.getByLabel('Requirement', { exact: true }).fill('Budget')
   await page.getByRole('button', { name: 'Add requirement' }).click()
-  await page.getByRole('button', { name: '+ Add automatic check' }).click()
+  await page.getByRole('button', { name: 'Add check' }).click()
   await page.getByLabel('Value: Budget', { exact: true }).fill('250')
   await page.getByLabel('Value: Budget', { exact: true }).press('Tab')
   await page.getByRole('tab', { name: /Products/ }).click()
@@ -1296,7 +1374,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await details.getByRole('button', { name: 'Set up the bookmark' }).click()
   const setup = page.getByRole('dialog', { name: 'Set up the bookmark' })
   await expect(setup.getByRole('button', { name: 'Copy bookmark address' })).toBeVisible()
-  // The steps are in sight, not covered by the ⓘ text.
+  // The steps are in sight, not covered by the ⓘ text: the mouse still is where it opened the dialog.
   await expect(setup.locator('.tip-text')).toBeHidden()
   await accessible(page, 'setting up the bookmark')
   await setup.getByRole('button', { name: 'Close' }).click()
@@ -1345,7 +1423,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await panel.getByRole('tab', { name: 'Ask AI' }).click()
   await expect(panel.getByRole('tab', { name: 'Ask AI' })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByRole('searchbox', { name: 'Search for' })).toHaveCount(0)
-  await panel.getByRole('button', { name: 'Find new products', exact: true }).click()
+  await panel.getByRole('button', { name: 'Copy product search', exact: true }).click()
   await expect(page.getByText('Copied – paste it into the AI you use.')).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Suggest up to 5 more products')
   // … or one's own question; the comparison goes with it, without names of people.
@@ -1433,7 +1511,7 @@ test('Ada moves rows and decides by swiping', async () => {
     await expect(page.locator('table.req-table tr.group th', { hasText: category })).toBeVisible()
   }
   await addReq('Maximale Tiefe 40 cm', 'Size')
-  await page.getByRole('button', { name: '+ New field “Tiefe” (cm)' }).click()
+  await page.getByRole('button', { name: 'New field “Tiefe” (cm)' }).click()
   await expect(page.getByLabel('Value: Maximale Tiefe 40 cm')).toHaveValue('40')
   await expect(page.getByRole('tab', { name: /Fields 1/ })).toBeVisible()
   // Fields are a table like the requirements: edited in place, moved by their handle.
@@ -1671,7 +1749,7 @@ test('several products bought in one comparison, one retired, all in the list of
   await page.getByRole('checkbox', { name: /^Select for comparison: .*Evo$/ }).check()
   const bar = page.getByRole('region', { name: 'Side by side' })
   await bar.getByRole('button', { name: 'More', exact: true }).click()
-  await bar.getByRole('button', { name: 'Move to another comparison' }).click()
+  await bar.getByRole('button', { name: 'Move to …' }).click()
   const move = page.getByRole('dialog', { name: 'Move to which comparison?' })
   await expect(move.getByRole('button', { name: /^Tripods/ })).toHaveCount(0)
   await accessible(page, 'move')
@@ -1789,14 +1867,14 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
 
   // A field that was removed stays removed; the Fields tab offers it again.
   await page.getByRole('tab', { name: /Fields/ }).click()
-  await expect(page.getByRole('button', { name: /^\+ LEGO:/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^LEGO:/ })).toHaveCount(0)
   await page
     .getByRole('row', { name: /Subtheme/ })
     .getByRole('button', { name: /Delete/ })
     .click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByRole('button', { name: '+ LEGO: Subtheme' }).click()
-  await expect(page.getByRole('button', { name: /^\+ LEGO:/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'LEGO: Subtheme' }).click()
+  await expect(page.getByRole('button', { name: /^LEGO:/ })).toHaveCount(0)
   // The price per piece came with them, calculated: 2,345 pieces.
   await expect(page.getByLabel('Factor: Price per piece')).toHaveValue('100')
   await accessible(page, 'a calculated field')
@@ -1813,14 +1891,14 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await page.getByPlaceholder('e.g. Maximum depth').fill('Original LEGO')
   await page.getByRole('button', { name: 'Add requirement' }).click()
-  await page.getByRole('button', { name: '+ Add automatic check' }).click()
+  await page.getByRole('button', { name: 'Add check' }).click()
   await page.getByLabel('Field: Original LEGO').selectOption({ label: 'Brand' })
   await page.getByLabel('Value: Original LEGO').fill('lego')
   await page.getByLabel('Value: Original LEGO').press('Enter')
   // Or only whether a field has a value: nothing to type.
   await page.getByPlaceholder('e.g. Maximum depth').fill('Price known')
   await page.getByRole('button', { name: 'Add requirement' }).click()
-  await page.getByRole('button', { name: '+ Add automatic check' }).click()
+  await page.getByRole('button', { name: 'Add check' }).click()
   await page.getByLabel('Field: Price known').selectOption({ label: 'Price' })
   await page.getByLabel('Rule: Price known').selectOption({ label: 'is filled in' })
   await expect(page.getByLabel('Value: Price known')).toHaveCount(0)
@@ -1977,6 +2055,15 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   await expect(g.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
   // A viewer has no button that adds, and hides excluded products only for herself.
   await expect(g.getByRole('button', { name: 'Add product' })).toHaveCount(0)
+  // Nor one that changes its pictures, in the details or the large view.
+  await thumb.click()
+  await expect(g.locator('dialog.drawer .pimg-slide img').first()).toBeVisible()
+  await expect(g.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)
+  await g.locator('.pimg-stage').click()
+  await expect(g.locator('dialog.gallery')).toBeVisible()
+  await expect(g.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)
+  await g.keyboard.press('Escape')
+  await g.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
   const hide = g.getByRole('button', { name: 'Hide excluded' })
   if (!(await hide.isVisible())) await g.locator('.filter-toggle').click()
   const was = await hide.getAttribute('aria-pressed')
@@ -2218,8 +2305,16 @@ test('Joan, asked as a guest, joins with what she said, and a page open elsewher
   await expect(row.getByRole('button', { name: 'Copy link' })).toBeFocused()
   await expect(row.getByText('Invited to join · Can edit')).toBeVisible()
   await accessible(page, 'a guest invited to join')
+  // However far down, the way out stays in sight.
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 })
   // Taken back, the link goes too; the next one is for her.
   await row.getByRole('button', { name: 'Revoke: Joan' }).click()
+  const question = page.getByRole('alertdialog').filter({ hasText: 'Revoke the invitation for Joan?' })
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row.getByText('Invited to join · Can edit')).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Revoke: Joan' })).toBeFocused()
+  await row.getByRole('button', { name: 'Revoke: Joan' }).click()
+  await question.getByRole('button', { name: 'Revoke' }).click()
   await expect(box).toHaveCount(0)
   await expect(row.getByRole('button', { name: 'Invite to join: Joan' })).toBeFocused()
   await row.getByRole('button', { name: 'Invite to join: Joan' }).click()
@@ -2384,10 +2479,10 @@ test('after an update, a long-open app reloads itself instead of going blank', a
   // Opening a part not loaded yet fails – and the app reloads, landing where it was headed.
   const reloaded = page.waitForEvent('load')
   await page.getByRole('button', { name: 'More', exact: true }).first().click()
-  await page.getByRole('button', { name: 'Add or update products' }).click()
+  await page.getByRole('button', { name: 'Add from a table' }).click()
   await reloaded
   gone = false
-  await expect(page.getByRole('heading', { name: 'Add or update products' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add from a table' })).toBeVisible()
 
   // Coming back to the app after an update reloads it before anything is tapped (once a minute
   // at most, so the guard of the reload above is cleared first).
@@ -2405,13 +2500,13 @@ test('after an update, a long-open app reloads itself instead of going blank', a
   await page.evaluate(() => sessionStorage.setItem('propario-reloaded-at', String(Date.now())))
   await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
   await page.getByRole('button', { name: 'More', exact: true }).first().click()
-  await page.getByRole('button', { name: 'Add or update products' }).click()
+  await page.getByRole('button', { name: 'Add from a table' }).click()
   await expect(page.getByRole('heading', { name: 'Propario needs to be reloaded' })).toBeVisible()
   await expect(page.getByText(/reference [0-9a-f]{8}/)).toBeVisible()
   await accessible(page, 'crash screen')
   await context.unrouteAll()
   await page.getByRole('button', { name: 'Reload', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Add or update products' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add from a table' })).toBeVisible()
 })
 
 test('a start that hangs or fails says where, reports it, and resetting the browser helps', async () => {
@@ -2475,7 +2570,7 @@ test('a passkey Ada has confirms a new recovery key and a new passkey', async ()
   await page.getByRole('button', { name: /saved it/ }).click()
 
   await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(1)
-  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await page.getByRole('button', { name: 'Add passkey' }).click()
   const dialog = page.getByRole('dialog', { name: 'Confirmed' })
   await expect(dialog).toBeVisible()
   await accessible(page, 'new passkey')
@@ -2483,7 +2578,7 @@ test('a passkey Ada has confirms a new recovery key and a new passkey', async ()
   await dialog.getByRole('button', { name: 'Create passkey' }).click()
   await expect(page.getByRole('alert')).toContainText('This device already has a passkey.')
   await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(1)
-  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await page.getByRole('button', { name: 'Add passkey' }).click()
   await expect(dialog).toBeVisible()
   // The new one is made on another device.
   await takeAdasDevice()
@@ -2505,24 +2600,24 @@ test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
   const context = await browser.newContext()
   const page = await context.newPage()
   await page.goto('/')
-  await page.getByRole('button', { name: /recovery key/ }).click()
+  await page.getByRole('button', { name: 'Lost your passkey?' }).click()
   await page.getByLabel('Recovery key').fill(recoveryKey)
-  await page.getByRole('button', { name: 'Sign in with recovery key' }).click()
+  await page.getByRole('button', { name: 'Use recovery key' }).click()
   await expect(page.locator('.recovery-key')).toBeVisible()
   const nextKey = (await page.locator('.recovery-key').textContent())!.trim()
   await page.getByRole('button', { name: /saved it/ }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   // Nothing is left to confirm with: this once, the new passkey is made without.
   await passkeyDevice(context, page)
-  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await page.getByRole('button', { name: 'Add passkey' }).click()
   await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(3)
 
   const again = await browser.newContext()
   const apage = await again.newPage()
   await apage.goto('/')
-  await apage.getByRole('button', { name: /recovery key/ }).click()
+  await apage.getByRole('button', { name: 'Lost your passkey?' }).click()
   await apage.getByLabel('Recovery key').fill(recoveryKey)
-  await apage.getByRole('button', { name: 'Sign in with recovery key' }).click()
+  await apage.getByRole('button', { name: 'Use recovery key' }).click()
   await expect(apage.getByRole('alert')).toContainText('not valid')
 
   // The server took the key, but its answer with the next one got lost: she is told what to do.
@@ -2530,12 +2625,24 @@ test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
     await route.fulfill({ response: await route.fetch(), contentType: 'text/html', body: 'Sorry' })
   })
   await apage.getByLabel('Recovery key').fill(nextKey)
-  await apage.getByRole('button', { name: 'Sign in with recovery key' }).click()
+  await apage.getByRole('button', { name: 'Use recovery key' }).click()
   await expect(apage.getByRole('alert')).toContainText('your new key did not arrive')
   await accessible(apage, 'recovery key lost')
   await apage.getByRole('button', { name: 'Continue to Settings' }).click()
   await passkeyDevice(again, apage)
-  await apage.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await apage.getByRole('button', { name: 'Add passkey' }).click()
   await expect(apage.getByText(/Passkey \d · Added/)).toHaveCount(4)
+  // Removing one asks first; cancelled, nothing is sent.
+  let removed = 0
+  apage.on('request', (r) => r.method() === 'DELETE' && removed++)
+  await apage.getByRole('button', { name: 'Remove passkey: Passkey 2' }).click()
+  await apage.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(apage.getByRole('alertdialog')).toHaveCount(0)
+  expect(removed).toBe(0)
+  await expect(apage.getByText(/Passkey \d · Added/)).toHaveCount(4)
+  await apage.getByRole('button', { name: 'Remove passkey: Passkey 2' }).click()
+  await apage.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+  await expect(apage.getByText(/Passkey \d · Added/)).toHaveCount(3)
+  expect(removed).toBe(1)
   await Promise.all([context.close(), again.close(), ada.context.close(), grace.context.close()])
 })

@@ -83,7 +83,10 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
    an issue, `schlatter/<slug>`. Branch names are public: a security fix gets a neutral slug.
 3. Pull request with `Fixes #<n>`, the sections of `.github/pull_request_template.md` and the
    issue's label; GitHub does the rest. Before pushing the maintainer's own branch, rebase if
-   `git log HEAD..origin/main` lists anything. One from outside may stay behind `main` until its
+   `git log HEAD..origin/main` lists anything. Before opening or merging the maintainer's own pull
+   request, run `gh pr list --search "-author:@me draft:false"`: if it lists one from outside, tell
+   the person, who decides which goes first. Telling is all: without an order, do not check it out,
+   run it, or approve it or its workflow runs. One from outside may stay behind `main` until its
    review is done. Updating and merging it is the person's step: never push to, update or merge
    somebody else's branch unless the person ordered it for that pull request. Only a release that
    changes nothing but the version and its texts takes `.github/PULL_REQUEST_TEMPLATE/release.md`
@@ -130,9 +133,9 @@ happen). Whatever the demo cannot show is not looked at: give the demo the data 
 container changes: `docker build .`. A change users notice gets a line under _Unreleased_ in
 `CHANGELOG.md`; a pull request from outside leaves it out, and the maintainer adds it afterwards, at the latest in the release. A release follows a feature, not the calendar: when something users notice is
 complete and verified – tried in a browser, outside services called for real at least once – it
-ships; what is finished at the same time ships together. Fixes for bugs and security ship at once
+ships; what is finished at the same time ships together. On top of that, ideally the person has tried it too, with realistic data; if not, good tests cover its main path. No release waits for a person's trial. The release pull request says which it was, and that a person tried it only if they said so. Fixes for bugs and security ship at once
 as a patch. Docs, tests and refactoring alone are no release. A release raises `version` in `package.json`, dates its
-CHANGELOG entry and groups it under headings ("Its notes" in `docs/maintaining.md`), adds at most four
+CHANGELOG entry and gives it the fixed form of "Its notes" in `docs/maintaining.md`, adds at most four
 lines per language to `src/releases.ts`, is merged as a pull request; `scripts/release-tag.sh` then tags `origin/main` and pushes the annotated tag, which
 publishes image and release (`.github/workflows/release.yml`). See "Releases" in
 `docs/maintaining.md`. Commit only when asked.

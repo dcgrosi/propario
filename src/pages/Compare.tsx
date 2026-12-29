@@ -22,7 +22,7 @@ import { CheckMark, PriorityTag, Stars, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
 import { productImage } from '../images'
-import { usePictures } from '../ui/pictures'
+import { mainOf, usePictures, usesOf } from '../ui/pictures'
 
 interface Row {
   key: string
@@ -177,7 +177,7 @@ export function Comparison({
   if (duelMode && products.length < 2) {
     const takeBackLast = mine.results.length > 0 && (
       <button type="button" className="btn" onClick={undo}>
-        {m.duel.undo}
+        <Glyph name="undo" /> {m.duel.undo}
       </button>
     )
     return (
@@ -204,7 +204,7 @@ export function Comparison({
         <div className="empty">
           <p>{m.compare.tooFew}</p>
           <Link className="btn" to={back} style={{ marginTop: 12 }}>
-            {m.compare.backToTable}
+            <Glyph name="chevronLeft" /> {m.compare.backToTable}
           </Link>
         </div>
       </main>
@@ -582,7 +582,7 @@ export function Comparison({
           {mine.results.length > 0 && (
             <div className="duel-more">
               <button type="button" className="link-btn small" onClick={undo}>
-                {m.duel.undo}
+                <Glyph name="undo" /> {m.duel.undo}
               </button>
             </div>
           )}
@@ -590,7 +590,15 @@ export function Comparison({
       )}
       {duelMode && results}
       {gallery && (
-        <Gallery pictures={galleryPictures.filter((x) => x !== undefined)} name={displayName(gallery, m)} start={0} open onClose={() => setGallery(null)} />
+        <Gallery
+          pictures={galleryPictures.filter((x) => x !== undefined)}
+          name={displayName(gallery, m)}
+          start={0}
+          open
+          main={mainOf(gallery, galleryPictures)}
+          uses={(x) => usesOf(gallery, x)}
+          onClose={() => setGallery(null)}
+        />
       )}
     </main>
   )

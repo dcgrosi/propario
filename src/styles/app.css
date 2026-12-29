@@ -1079,6 +1079,34 @@ dialog::backdrop {
   gap: 8px;
   margin-top: 4px;
 }
+/* Its title row stays in sight while the rest scrolls, so the way out is always there. */
+.dialog > :has(> .dialog-close) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: -24px -24px 0;
+  padding: 24px 24px 8px;
+  border-radius: 14px 14px 0 0;
+  background: var(--surface);
+}
+/* The ✕ of a dialog that is only looked at, at the end of its title row; its symbol ends at the dialog's edge. */
+.dialog-close {
+  flex: none;
+  margin: -4px -8px -4px auto;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .dialog-close {
+    width: 44px;
+    height: 44px;
+    margin: -10px -12px -10px auto;
+  }
+}
+@media (pointer: coarse) {
+  .plain-list .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
 /* The details: the whole screen on a phone, a sheet in the middle on a wide screen. */
 dialog.drawer {
   margin: 0;
@@ -1864,6 +1892,10 @@ table.matrix {
   cursor: pointer;
   color: var(--ink-2);
 }
+.chip > .glyph,
+.link-btn > .glyph {
+  vertical-align: -3px;
+}
 .chip:hover {
   border-style: solid;
   border-color: var(--ink-2);
@@ -2294,7 +2326,7 @@ table.map {
 .thumb-preview {
   position: fixed;
   z-index: 60;
-  width: calc(var(--preview, 300px) + 20px);
+  width: 320px;
   padding: 10px 10px 0;
   background: #fff;
   border: 1px solid var(--line-strong);
@@ -2305,8 +2337,8 @@ table.map {
 }
 .thumb-preview img {
   display: block;
-  width: var(--preview, 300px);
-  height: var(--preview, 300px);
+  width: 300px;
+  height: 300px;
   object-fit: contain;
 }
 .thumb-caption {
@@ -2387,6 +2419,13 @@ table.map {
 }
 .page-setup h2:focus {
   outline: none;
+}
+/* At the end of the row: beside the title it would lie under the mouse that has just opened the dialog, and its text over the steps. */
+.page-setup .dialog-head .info-tip {
+  margin-left: auto;
+}
+.page-setup .dialog-close {
+  margin-left: 0;
 }
 .page-steps {
   display: grid;
@@ -2578,6 +2617,26 @@ table.map {
   max-width: 280px;
   font-size: 12px;
   color: var(--muted);
+}
+.menu-list .menu-head {
+  margin: 4px 10px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.menu-list .tick {
+  display: grid;
+  margin-left: auto;
+  color: var(--brand-text);
+}
+@media (pointer: coarse) {
+  .picture-menu > button,
+  .pimg-bar .btn {
+    min-height: 44px;
+  }
+  .pimg-bar .btn {
+    min-width: 44px;
+  }
 }
 .menu-list > button:disabled {
   opacity: 0.5;
@@ -3209,6 +3268,13 @@ table.map {
 /* On a phone the buttons go below the name together, not beside a sliver of it. */
 .share-guest-name {
   flex-basis: 224px;
+}
+/* The bin of every row at the same edge, whatever stands before it. */
+.share-guest-name + .row {
+  flex: 1 0 auto;
+}
+.share-guest-name + .row > .icon-btn:last-child {
+  margin-left: auto;
 }
 .guest-vote {
   display: inline-flex;
@@ -4333,6 +4399,13 @@ dialog.gallery::backdrop {
   flex-direction: column;
   height: 100%;
 }
+.gallery-head,
+.gallery-strip,
+.pview-foot,
+.gallery-menu .menu > button {
+  /* On the always dark bars: the dark theme's focus ring. */
+  --focus: #8fdade;
+}
 .gallery-head {
   display: flex;
   align-items: center;
@@ -4359,15 +4432,6 @@ dialog.gallery::backdrop {
   color: #eceeea;
   border-color: #454a50;
   background: transparent;
-}
-.gallery-star.is-main {
-  color: var(--accent);
-  border-color: var(--accent);
-  opacity: 1;
-}
-.gallery-star svg {
-  width: 14px;
-  height: 14px;
 }
 .gallery-stage {
   position: relative;
@@ -4444,6 +4508,8 @@ dialog.gallery::backdrop {
   display: flex;
   gap: 8px;
   overflow-x: auto;
+  /* Room for the ring round the picture shown. */
+  padding: 4px;
 }
 /* The pictures menu from the details, for the picture shown; its list keeps the page's colours. */
 .gallery-menu {
@@ -4464,7 +4530,9 @@ dialog.gallery::backdrop {
 /* On a touch screen the menu and its items are full touch targets. */
 @media (pointer: coarse) {
   .gallery-foot .btn,
+  .gallery-head .icon-btn,
   .gallery .menu-list > button {
+    min-width: 44px;
     min-height: 44px;
   }
 }
@@ -4480,28 +4548,37 @@ dialog.gallery::backdrop {
   cursor: pointer;
 }
 .gallery-thumb.current {
-  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px #0d0f11,
+    0 0 0 4px #fff;
 }
 .gallery-thumb img {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-.gallery-main-mark {
+/* What a picture is used for: a ruler the dimension drawing, a cube one used in 3D. */
+.gallery-marks {
   position: absolute;
-  top: 2px;
-  left: 2px;
+  inset: 2px 2px auto;
+  display: flex;
+  flex-wrap: wrap;
+}
+.gallery-mark {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
 }
-.gallery-main-mark svg {
-  width: 11px;
-  height: 11px;
+.gallery-mark.cube {
+  margin-left: auto;
+}
+.gallery-mark svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* ---------- add or update products from a table ---------- */
@@ -7337,25 +7414,22 @@ table.compare.duel {
   background: var(--surface);
   border: 1px solid var(--line);
 }
-.pview {
+/* "For 3D" in the look of the large view: the picture with a side's four corners to drag. */
+.pview-stage {
+  /* Always white, so the points and their focus ring keep the light theme's colours. */
+  --brand: #1f7a80;
+  --focus: #0f5257;
+  container-type: size;
   display: grid;
-  gap: 12px;
-  max-width: 560px;
-}
-.pview h2,
-.pview p {
-  margin: 0;
+  place-items: center;
+  /* Room for the points on the picture's own edge. */
+  padding: 24px;
 }
 .pview-pic {
-  --pview-h: min(55vh, 480px);
   position: relative;
-  min-height: 120px;
-  justify-self: center;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: #fff;
+  max-width: 100%;
+  max-height: 100%;
   touch-action: none;
-  cursor: crosshair;
   user-select: none;
 }
 .pview-pic img {
@@ -7364,26 +7438,51 @@ table.compare.duel {
   height: 100%;
   pointer-events: none;
 }
-.pview-pic:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+.pview-foot {
+  /* Always dark, in both themes. */
+  --sunken: #23282b;
+  --surface: #454a50;
+  --ink: #eceeea;
+  --bg: #0d0f11;
+  --muted: #c9ccc6;
+  --brand-text: #79cbcf;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
-/* Outside the frame dimmed, the frame itself petrol: it is what you set. */
-.pview-frame {
-  position: absolute;
-  border: 2px solid var(--brand);
-  box-shadow: 0 0 0 9999px rgb(18 26 27 / 0.45);
-  pointer-events: none;
+/* Low screens keep their height for the picture: one row where there is width. */
+@media (min-width: 600px) {
+  .pview-foot {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+  .pview-foot > p {
+    flex: 1 0 100%;
+  }
+  .pview-foot > .gallery-strip {
+    flex-basis: 200px;
+  }
+  .pview-foot > .row:last-child {
+    margin-left: auto;
+  }
 }
-.pview-frame.auto {
-  border-style: dashed;
+.pview-foot p {
+  margin: 0;
 }
-/* Corners of a side photographed from an angle: four points to drag, joined by a petrol line. */
+.pview-foot .seg {
+  color: var(--ink);
+}
+.gallery .pview-foot .btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
 .pview-quad {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
   pointer-events: none;
 }
 .pview-quad polygon {
@@ -7395,7 +7494,7 @@ table.compare.duel {
   position: absolute;
   width: 28px;
   height: 28px;
-  margin: -16px 0 0 -16px;
+  transform: translate(-50%, -50%);
   padding: 0;
   border-radius: 50%;
   border: 3px solid #fff;
@@ -7408,67 +7507,18 @@ table.compare.duel {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
-/* A drawing has two frames: the one being set petrol, the other quiet and see-through. */
-.pview-frame.other {
-  border: 2px dashed var(--line-strong);
-  box-shadow: none;
-}
-.pview-frame-label {
-  position: absolute;
-  left: 0;
-  top: 0;
-  padding: 1px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--brand-ink);
-  background: var(--brand);
-  border-radius: 0 0 4px 0;
-}
-/* A frame in the right half carries its label on its right edge, so a long word
-   (German "Seitenansicht") stays inside the picture instead of being cut off. */
-.pview-frame-label.flip {
-  left: auto;
-  right: 0;
-  border-radius: 0 0 0 4px;
-}
-/* On touch screens every button in this dialog is a full 44 px target (docs/brand.md);
-   with a mouse it stays as it is. Scoped to the dialog, like .page-step .btn. */
+/* On a touch screen every button here is a full 44 px target (docs/brand.md). The points stay
+   28 px so they do not hide the corner; only their touch area grows (11 px each side). */
 @media (pointer: coarse) {
   .pview .seg button,
   .pview .btn {
     min-height: 44px;
   }
-  /* The dot stays 28 px so it does not hide the corner; only the touch area
-     grows, to 44 px (28 px dot, border included, plus 11 px each side). */
   .pview-handle::before {
     content: '';
     position: absolute;
     inset: -11px;
   }
-}
-.pview-frame.other .pview-frame-label {
-  color: var(--ink);
-  background: var(--sunken);
-}
-.pview-corner {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -8px 0 0 -8px;
-  border-radius: 50%;
-  background: var(--brand);
-  border: 2px solid #fff;
-  pointer-events: none;
-}
-.pview-tools .btn[aria-pressed='true'] {
-  background: var(--brand-soft);
-  border-color: var(--brand);
-  color: var(--brand-text);
-}
-.pview-tools {
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 /* ---------- 3D and the room (Model3D.tsx) ---------- */
@@ -7477,7 +7527,11 @@ dialog.model3d-modal {
   max-width: none;
 }
 .model3d {
+  /* As wide as its dialog: a narrower card would stand at the dialog's left edge. */
+  width: 100%;
   display: grid;
+  /* The canvas has a width of its own; it must not hold the dialog open when the screen gets narrower. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .model3d-head {
@@ -7495,18 +7549,64 @@ dialog.model3d-modal {
   overflow: hidden;
   touch-action: none;
 }
+/* What lies on the picture: the turning buttons, and for a moment the symbols for finger or mouse. */
+.model3d-view {
+  position: relative;
+  min-width: 0;
+}
+.model3d-turn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.model3d-gestures {
+  position: absolute;
+  /* Over the empty wall, not over the product. */
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 20px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--ink);
+  pointer-events: none;
+  animation: model3d-gestures 3s ease both;
+}
+.model3d-gestures svg {
+  width: 80px;
+  height: 48px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes model3d-gestures {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .model3d-gestures {
+    animation: none;
+  }
+}
 .model3d-stage canvas {
   display: block;
-}
-.model3d-tools,
-.model3d-ar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.model3d-tools p {
-  margin: 0;
 }
 /* Over the camera picture. In the room the browser shows this element across the whole screen
    and keeps it see-through; only the bar at the bottom has a surface – and only it stops a tap
@@ -7577,6 +7677,7 @@ dialog.model3d-modal {
 }
 .model3d-ar-bar .btn.icon {
   min-width: 44px;
+  padding: 0;
   justify-content: center;
 }
 .model3d-ar-bar .btn[aria-pressed='true'] {
@@ -7610,8 +7711,6 @@ dialog.model3d-modal {
 .model3d-form {
   display: grid;
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
 }
 .model3d-form h3,
 .model3d-form p {
@@ -7626,7 +7725,7 @@ dialog.model3d-modal {
 }
 .model3d-parts li {
   display: grid;
-  grid-template-columns: minmax(96px, auto) repeat(3, minmax(0, 1fr)) 44px;
+  grid-template-columns: minmax(136px, auto) repeat(3, minmax(0, 1fr)) 44px;
   align-items: end;
   gap: 8px;
 }
@@ -7640,6 +7739,8 @@ dialog.model3d-modal {
   min-height: 44px;
 }
 .model3d-part-name {
+  /* The ⓘ text of the first part hangs from here. */
+  position: relative;
   align-self: center;
   font-size: 13px;
   font-weight: 600;
@@ -7660,20 +7761,33 @@ dialog.model3d-modal {
   }
 }
 
-/* The 3D view's controls: a calm hint, one row of tools with the room on the right, then what
-   can be set for this product. A tip's text hangs from the control it belongs to. */
-.model3d-hint {
-  margin: 0;
-  text-align: center;
+/* Below the picture: what can be set for this product, then the way into the room. */
+.model3d-form-actions .btn.primary {
+  margin-left: auto;
 }
-.model3d-tools {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* One main action: while the shape is being set, that is saving it. */
+.model3d:has(#model3d-parts) .model3d-room {
+  display: none;
 }
-.model3d-tools .btn.primary .glyph {
+.model3d-room .glyph {
   width: 18px;
   height: 18px;
+}
+@media (max-width: 600px) {
+  .model3d-edit-row > .btn {
+    flex: 1 0 auto;
+  }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .model3d-turn .icon-btn,
+  .model3d-parts .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .model3d-room,
+  .model3d-form .btn {
+    min-height: 44px;
+  }
 }
 .model3d-edit-row {
   gap: 8px;

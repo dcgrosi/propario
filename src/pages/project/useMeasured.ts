@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { Corner, Crop } from '../../db/types'
+import type { Corner, Crop, Drawing, ShapePart } from '../../db/types'
 import { rectify, type Quad } from '../../domain/rectify'
-import { contentBox } from '../../domain/size'
-import { rowExtents } from '../../domain/form'
-import { looksLikeDrawing, pixelStats } from '../../domain/pictures'
-import { drawingViews, isAnnotation, objectColor, type DrawingViews } from '../../domain/drawing'
+import { contentBox, type Size } from '../../domain/size'
+import { formFromProfiles, profileSteps, rowExtents, savable } from '../../domain/form'
+import { drawingViews, isAnnotation, isDrawn, objectColor, type DrawingViews } from '../../domain/drawing'
 
 /**
  * Where the object sits in a picture (white background left out) and the picture's own size,
@@ -115,6 +114,25 @@ export async function readDrawing(src: string): Promise<DrawingViews> {
 }
 
 /**
+ * A picture someone marks as the dimension drawing: with its front and side view where it looks
+ * like a drawing – "found" they are in many a photo too – else without any.
+ */
+export async function drawingOf(src: string): Promise<Drawing> {
+  return { src, ...((await looksDrawn(src)) ? await readDrawing(src) : { front: null, side: null }) }
+}
+
+/**
+ * The product's form as the drawing's side view shows it; nothing without that view or the whole
+ * size, or when it is no form that can be saved (too many parts, one without a width).
+ */
+export async function formOf(d: Drawing, size: Size | undefined): Promise<ShapePart[]> {
+  if (!d.side || !size?.width || !size.height || !size.depth) return []
+  const rows = await readRows(d.src, d.side)
+  const frontRows = d.front ? await readRows(d.src, d.front) : null
+  return rows ? savable(formFromProfiles(size as Required<Size>, profileSteps(rows), frontRows ?? undefined)) : []
+}
+
+/**
  * A view of a dimension drawing for the faces in 3D: the product's lines only – the coloured
  * dimension lines and figures turned white, so a colour multiplied over it shows the product.
  */
@@ -142,13 +160,11 @@ export async function photoColor(src: string): Promise<string | null> {
   }
 }
 
-/** Whether a picture looks like a dimension drawing (src/domain/pictures.ts), or has a front and a side view in it. */
+/** Whether a picture looks like a dimension drawing (src/domain/drawing.ts). */
 export async function looksDrawn(src: string): Promise<boolean> {
   try {
     const { data } = await pixels(src, null, 200)
-    if (looksLikeDrawing(pixelStats(data.data))) return true
-    const v = drawingViews(data.data, data.width, data.height)
-    return !!(v.front && v.side)
+    return isDrawn(data.data, data.width, data.height)
   } catch {
     return false
   }

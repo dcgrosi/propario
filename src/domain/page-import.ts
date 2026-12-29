@@ -39,7 +39,20 @@ const GROUPS: Record<Group, string[]> = {
     'product height',
     'overall height',
   ],
-  depth: ['tiefe', 'depth', 't', 'd', 'gesamttiefe', 'außentiefe', 'aussentiefe', 'artikeltiefe', 'produkttiefe', 'product depth', 'overall depth'],
+  depth: [
+    'tiefe',
+    'tiefe ausladung',
+    'depth',
+    't',
+    'd',
+    'gesamttiefe',
+    'außentiefe',
+    'aussentiefe',
+    'artikeltiefe',
+    'produkttiefe',
+    'product depth',
+    'overall depth',
+  ],
   weight: [
     'gewicht',
     'weight',
@@ -159,7 +172,7 @@ const NOT_PRODUCT =
   /versand|liefer|zahlung|zahlart|preis|kontakt|hersteller|garantie|rückgabe|ruckgabe|retoure|widerruf|hinweis|bewertung|service|shipping|delivery|payment|price|contact|manufacturer|warranty|return|review|cookie|zweck|anbieter|datenschutz|laufzeit|speicherdauer|purpose|provider|privacy|expiry|artikelnr|sku/i
 
 const COMBINED =
-  /^((produkt|artikel|außen|aussen)[- ]?|(product|overall) )?(maße|masse|abmessungen|abmessung|dimensions|dimension|größe|groesse|size|format|maße b x h x t)$/
+  /^((produkt|artikel|außen|aussen|stell)[- ]?|(product|overall) )?(maße|masse|abmessungen|abmessung|dimensions|dimension|größe|groesse|size|format|maße b x h x t)$/
 
 export interface FactPlan {
   /** Changes to the product's own fields and values (keyed by existing field id). */
@@ -236,7 +249,8 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   const specs: Spec[] = []
   for (const s of facts.specs ?? []) {
     specs.push(s)
-    if (COMBINED.test(norm(splitUnit(s.name).name)) || /\d\s*[x×]\s*\d/.test(s.value)) specs.push(...splitDimensions(s).map((d) => ({ ...d, table: s.table })))
+    if (COMBINED.test(norm(splitUnit(s.name).name)) || /\d\s*[x×]\s*\d/.test(s.value))
+      specs.push(...splitDimensions(s).map((d) => ({ ...d, table: s.table, text: s.text })))
   }
   const decimal = pageDecimal(specs)
   // A colour only named in the data sheet still becomes the variant.
@@ -246,12 +260,17 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
 
   // Width, height, depth and weight as each line states them. A page that contradicts itself
   // ("Höhe 900 mm" next to "90x38,4x190 (BxTxH)") gets no value at all: nothing is better than wrong.
+  // Loose text does not count beside a size in the structured data: it may be the carton's or another variant's.
   const stated = new Map<Dimension, number[]>()
+  const sizeOf = (s: Spec, key: Dimension) => {
+    const q = DIMENSIONS.includes(key) ? quantity(s, decimal) : null
+    return q && convert(q.n, q.unit, DIMENSION_UNIT[key])
+  }
+  const structured = new Set(specs.filter((s) => !s.table && (sizeOf(s, meaning(s.name) as Dimension) ?? 0) > 0).map((s) => meaning(s.name)))
   for (const s of specs) {
     const key = meaning(s.name) as Dimension
-    if (!DIMENSIONS.includes(key)) continue
-    const q = quantity(s, decimal)
-    const v = q && convert(q.n, q.unit, DIMENSION_UNIT[key])
+    if (!DIMENSIONS.includes(key) || (s.text && structured.has(key))) continue
+    const v = sizeOf(s, key)
     if (v !== null && v !== undefined && v > 0) stated.set(key, [...(stated.get(key) ?? []), v])
   }
   const contradicted = new Set([...stated].filter(([, vs]) => vs.some((v) => Math.abs(v - vs[0]) > Math.max(0.5, vs[0] * 0.02))).map(([d]) => d))
@@ -278,7 +297,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   for (const s of specs) {
     const key = meaningOf(s.name)
     if (done.has(key)) continue
-    if (contradicted.has(key as Dimension)) continue
+    if (contradicted.has(key as Dimension) || (s.text && structured.has(key))) continue
     // A dimension of 0 is a placeholder, not a value.
     if (DIMENSIONS.includes(key as Dimension) && !((quantity(s, decimal)?.n ?? 0) > 0)) continue
     const prop = properties.find((x) => meaningOf(x.name) === key)

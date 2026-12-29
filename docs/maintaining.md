@@ -46,7 +46,11 @@ it, so ask for a short comment there. With `Part of #12`, move the issue by hand
 ## Your own pull requests
 
 - Rebase before a push if `git log HEAD..origin/main` lists anything.
-- A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](../CHANGELOG.md).
+- Before merging your own work, look for a new push from outside: if it is ready, see if it can go
+  first.
+- A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](../CHANGELOG.md), as
+  under _What's changed_ in "Its notes" below. Its author and number can wait for the release. What
+  the highlight or the box will need follows after `<br>`.
 - When AI helped, the check insists on `Independent review`, as nobody else reads your changes.
 - A change to a file in [.github/CODEOWNERS](../.github/CODEOWNERS) gets a separate security review,
   and the pull request names its result. Dependabot's updates do not need one.
@@ -93,18 +97,65 @@ fixes. 1.0 is a deliberate decision, not a count.
   release; whatever is finished at the same time ships with it. Fixes for bugs and security ship at
   once as a patch, without "What's new" (no entry in `src/releases.ts`). Docs, tests and refactoring
   alone are no release; they travel with the next one.
+- **Ideally, a person has tried what is new** before it ships, on top of the checks above and with
+  realistic data: `main` on a laptop that does not run your real instance
+  ([Start](self-hosting.md#start), with a `DATA_KEY` of its own), with a copy of your backup restored
+  into an account there. Delete that file afterwards; it is not encrypted. A real phone needs an
+  HTTPS address, so try it there if you have one apart from your real instance. If nobody could, good
+  tests cover its main path. The release pull request says which of the two it was, without anything
+  from your comparisons. This is a wish, not a condition: no release has to wait for it.
 - **Making one:** in a pull request, add the lines still missing under _Unreleased_ for changes from
   outside, each checked against its change (`git log v<last release>..origin/main` lists them all),
   raise `version` in `package.json`, turn _Unreleased_ into the dated entry
   (`## 0.x.y — YYYY-MM-DD`), and add at most four short lines per language to `src/releases.ts` –
   people see them once after the update.
-- **Its notes:** the dated entry opens with one or two sentences on what the version brings. Its
-  points follow under `### After updating` (what people have to do), `### Security`, `### New` (also
-  what works differently now) and `### Fixed`, in this order and only those it needs. The most
-  important point comes first, and none repeats its heading (no "Fixed:" under _Fixed_). The pull
-  request, if it changes nothing else, has a template of its own,
+- **Its notes** always have the same form and order, without pictures or emoji:
+
+  ```md
+  ### Highlight
+
+  - `New` **Links to IKEA and Höffner bring the size** by @schlatter in #250, #251<br>
+    Paste a link, and width, height and depth come along.
+
+  > [!IMPORTANT]
+  > **After updating:** set up the _Add to Propario_ bookmark again (_Settings_).
+
+  ### What's changed
+
+  #### Shop links
+
+  - `New` IKEA: width and height, and further measures such as the seat height by @schlatter in #251
+  - `New` Höffner: width, height and the data sheet by @schlatter in #250
+  - `Fixed` A parcel's size is no longer taken for the product's by @schlatter in #250
+
+  <details><summary><b>For contributors</b></summary>
+
+  - The first pull request in five steps by @schlatter in #245
+
+  </details>
+  ```
+
+  - **Highlight:** one or two entries (then _Highlights_), with a sentence or two more than below. A
+    security fix is always one, and comes first. A release that only fixes something small can go
+    without.
+  - **The box** only when people have to do something, each step on one line, as GitHub shows every
+    line break in it. It comes before the highlight only when something breaks without it, such as a
+    setting to change before updating.
+  - **What's changed:** everything people notice, the highlights too, one short line each. `Security`
+    comes first in its topic, then `New` (also what works differently now), then `Fixed`. Up to
+    about four lines need no topics.
+  - **For contributors:** every other pull request. This prints all of them with author and number, and
+    publishes nothing (here for 0.43.0 after 0.42.0):
+
+    ```sh
+    gh api repos/schlatter/propario/releases/generate-notes -f tag_name=v0.43.0 \
+      -f previous_tag_name=v0.42.0 -f target_commitish=main --jq .body
+    ```
+
+- **Its pull request:** if it changes nothing else, it has a template of its own,
   [release.md](../.github/PULL_REQUEST_TEMPLATE/release.md): it starts with these notes, as
-  `scripts/release-notes.sh v0.x.y` prints them, so everybody reads what will be published.
+  `scripts/release-notes.sh v0.x.y` prints them, so everybody reads what will be published. The
+  script adds the last line: the comparison with the version before, and the image.
 - **Publishing it:** merge the pull request, then run `scripts/release-tag.sh`, from whichever
   branch or worktree you are in. It reads `origin/main` in a throwaway checkout (nothing is
   switched, local work stays as it is), checks that the version has no tag yet and a dated CHANGELOG
@@ -114,9 +165,9 @@ fixes. 1.0 is a deliberate decision, not a count.
   release's address. An urgent fix may raise the patch version in its own pull request, with the
   normal template and its review: one merge, one command.
 - **What the tag does:** `.github/workflows/release.yml` checks that tag, `package.json` and
-  CHANGELOG agree, pushes the image `ghcr.io/schlatter/propario:0.x.y` (and `latest`) and publishes
-  the GitHub release with the CHANGELOG entry. Releases cannot be changed afterwards – a mistake is
-  fixed by the next version.
+  CHANGELOG agree and that the version before is the latest release, pushes the image
+  `ghcr.io/schlatter/propario:0.x.y` (and `latest`) and publishes the GitHub release with these notes.
+  Releases cannot be changed afterwards – a mistake is fixed by the next version.
 - **Which version is running:** _Settings_ shows it, e.g. `0.17.3+6d8dab7` – the release and the
   commit it was built from. Container builds have no Git history; the build argument
   `PROPARIO_COMMIT` passes the commit.

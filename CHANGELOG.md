@@ -6,6 +6,57 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
+- `New` **Links to Segmüller, Porta, Möbel Boss, JYSK and Roller bring more** by @schlatter in #254<br>
+  All of them bring the size, Segmüller also the price, Roller the picture, Porta and Möbel Boss the weight. For
+  the bookmark, set it up again (_Settings_).
+- `New` **One menu for a product's pictures, _Edit picture_** by @schlatter in #265<br>
+  The same in the details and in the large view: main picture, dimension drawing, _For 3D_, add, update, delete.
+  A dimension drawing is marked with one tap and always stands last; symbols on the thumbnails show what a
+  picture is. Deleting a picture now asks first.
+- `New` **The details no longer enlarge a picture under the mouse** by @schlatter in #265<br>
+  A click opens it large. The table keeps its preview.
+- `New` **Calmer buttons: a clear symbol before words** by @schlatter in #271<br>
+  Dialogs that are only looked at close with a ✕ at the top right. Undo, remove and revoke are symbols, and long
+  labels are short: _Add from a table_, _Edit fields_, _Move to …_, _Lost your passkey?_
+- `New` **The 3D view shows how to turn and zoom in symbols** by @schlatter in #271<br>
+  They lie on the picture for a moment, in place of the line below it. The buttons that turn it are on the picture too.
+- `New` **Removing a passkey and revoking an invitation ask first** by @schlatter in #271
+- `Fixed` **The 3D view of a product stands in the middle of the screen** by @schlatter in #265<br>
+  On a wide screen it stood to the left. It is also larger there.
+- `Fixed` **Some dimension drawings could not be marked** by @schlatter in #265<br>
+  Those whose side view has many steps or a very thin part.
+- `Fixed` **_Front photo_ in 3D lets you choose the picture** by @schlatter in #262<br>
+  Before, it always took the main picture and could replace the dimension drawing.
+- `Fixed` **A photo of a room is no longer read as a dimension drawing** by @schlatter in #262<br>
+  No front or side view is set in it.
+- `Fixed` **The server checks how large a picture is** by @schlatter in #269<br>
+  At most 2048 pixels a side. The app makes its own pictures much smaller, so nothing changes when you add one.
+
+## 0.42.0 — 2026-12-29
+
+Links to furniture shops bring the size: width, height and depth now come along from IKEA and Höffner, and
+a parcel or carton is no longer taken for the product.
+
+### After updating
+
+- **Set up the _Add to Propario_ bookmark again** (_Settings_), or it still mixes up parcel and product.
+- **Bring the products you have up to date:** _Update details_ fills in the sizes that are still empty. A wrong
+  size or weight saved earlier stays as it is until you clear it.
+
+### New
+
+- **Links to IKEA bring width and height,** and further measures such as the seat height or the load per shelf.
+  The weight stays empty: IKEA states only that of the parcel.
+- **Links to Höffner bring width, height and the data sheet,** with doors, shelves and materials.
+- With the bookmark, both shops bring the size, but not the further measures and the data sheet.
+
+### Fixed
+
+- **A size in a shop page's structured data is no longer lost** because its text names another one, such as the
+  carton's. This holds for every shop.
+- **A parcel's size is no longer taken for the product's.** A shop page that lists "Packstück 1" with its
+  measures left width and height empty, or filled them with the parcel's.
+
 ## 0.41.0 — 2026-12-29
 
 - **Security: a tab left open stops when somebody else signs in in the same browser.** It starts anew as
