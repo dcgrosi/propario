@@ -21,9 +21,6 @@ const FOR_AI = new Set(['ai.startFormat', 'ai.linkRule'])
  */
 const KNOWN_LONG = new Set([
   'ai.noTable',
-  'ai.problem.credit',
-  'ai.problem.key',
-  'ai.problem.rate',
   'ai.settings.subscription',
   'backup.intro',
   'backup.legacyText',
