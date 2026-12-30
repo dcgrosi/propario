@@ -23,6 +23,7 @@ import { textToGrids } from '../import/table-text'
 import type { FieldTarget } from '../import/synonyms'
 import { rolesOf } from '../sync'
 import { useToast } from '../ui/Dialog'
+import { InfoTip } from '../ui/InfoTip'
 import { Glyph } from '../ui/Glyph'
 import { useProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
@@ -190,7 +191,9 @@ export function MergePage() {
             if (f) void readFile(f)
           }}
         >
-          <p className="muted">{m.merge.intro}</p>
+          <p className="muted">
+            {m.merge.intro} <InfoTip text={m.merge.introHint} />
+          </p>
           <label className="field">
             <span>{m.merge.paste}</span>
             <textarea

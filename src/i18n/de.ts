@@ -740,8 +740,9 @@ export const de: Messages = {
   },
   merge: {
     title: 'Aus Tabelle übernehmen',
-    intro:
-      'Füge eine Tabelle ein – die Antwort deiner KI aus „Finden und fragen“, aus Excel kopierte Zeilen, CSV oder Markdown – oder wähle eine Datei (.xlsx, .csv, .md, .txt, .json). Zeilen, die schon im Vergleich sind (gleicher Link, GTIN oder Name), aktualisieren ihr Produkt, die anderen kommen neu hinzu. Leere Zellen ändern nichts. Vor dem Speichern siehst du alles.',
+    intro: 'Füge eine Tabelle ein oder wähle eine Datei, um Produkte hinzuzufügen oder zu aktualisieren.',
+    introHint:
+      'Stimmen Link, GTIN oder Name überein, wird das Produkt aktualisiert. Sonst kommt es neu hinzu. Leere Zellen ändern nichts. Vor dem Speichern siehst du alle Änderungen.',
     paste: 'Tabelle',
     placeholder: '| Link | Marke | Modell | Preis | Breite (cm) |\n|---|---|---|---|---|\n| https://… | … | … | … | … |',
     read: 'Tabelle lesen',
@@ -1125,8 +1126,9 @@ export const de: Messages = {
   },
   importer: {
     title: 'Tabelle importieren',
-    intro:
-      'Excel, CSV, Markdown oder eine von einer KI erstellte Tabelle (.md, .txt, .json). Jedes Tabellenblatt wird ein Vergleich. Vor dem Speichern kannst du alles prüfen und korrigieren. Produkte für einen bestehenden Vergleich fügst du dort über ⋯ ein.',
+    intro: 'Wähle eine Datei, um für jedes Tabellenblatt einen Vergleich anzulegen.',
+    introHint:
+      'Du kannst Excel (.xlsx), CSV, Markdown (.md), .txt oder .json verwenden. Vor dem Speichern kannst du alles prüfen und korrigieren. Für neue Produkte in einem bestehenden Vergleich wähle dort unter ⋯ „Aus Tabelle übernehmen“.',
     steps: ['Datei wählen', 'Prüfen', 'Fertig'],
     choose: 'Datei wählen',
     dropHint: 'oder eine Datei hierher ziehen (.xlsx, .csv, .md, .txt, .json)',

@@ -23,6 +23,7 @@ import { readTableFile, TABLE_FILES } from '../import/read-file'
 import { FIELD_TARGETS, type FieldTarget, type ReqTarget } from '../import/synonyms'
 import { useSettings } from '../hooks'
 import { useI18n } from '../i18n'
+import { InfoTip } from '../ui/InfoTip'
 import { Glyph } from '../ui/Glyph'
 import { Field } from '../ui/inputs'
 import { useToast } from '../ui/Dialog'
@@ -128,7 +129,9 @@ export function ImportPage() {
 
       {step === 'choose' && (
         <div className="stack">
-          <p className="muted">{m.importer.intro}</p>
+          <p className="muted">
+            {m.importer.intro} <InfoTip text={m.importer.introHint} />
+          </p>
           <div
             className={`dropzone${over ? ' over' : ''}`}
             onDragOver={(e) => {

@@ -738,8 +738,9 @@ export const en = {
   },
   merge: {
     title: 'Add from a table',
-    intro:
-      'Paste a table – your AI’s answer from “Find and ask”, rows copied from Excel, CSV or Markdown – or choose a file (.xlsx, .csv, .md, .txt, .json). Rows already in the comparison (same link, GTIN or name) update their product, the others are added. Empty cells change nothing. You see everything before it is saved.',
+    intro: 'Paste a table or choose a file to add or update products.',
+    introHint:
+      'If the link, GTIN or name matches, the row updates that product. Other rows add products. Empty cells change nothing. You see all changes before saving.',
     paste: 'Table',
     placeholder: '| Link | Brand | Model | Price | Width (cm) |\n|---|---|---|---|---|\n| https://… | … | … | … | … |',
     read: 'Read table',
@@ -1120,8 +1121,9 @@ export const en = {
   },
   importer: {
     title: 'Import a table',
-    intro:
-      'Excel, CSV, Markdown or a table an AI made (.md, .txt, .json). Each sheet becomes one comparison. You can check and correct everything before it is saved. Products for an existing comparison are added there, under ⋯.',
+    intro: 'Import each sheet as a comparison.',
+    introHint:
+      'Use Excel (.xlsx), CSV, Markdown (.md), .txt or .json. You can check and correct everything before saving. To add products to an existing comparison, open it and choose “Add from a table” under ⋯.',
     steps: ['Choose file', 'Review', 'Done'],
     choose: 'Choose file',
     dropHint: 'or drop a file here (.xlsx, .csv, .md, .txt, .json)',
