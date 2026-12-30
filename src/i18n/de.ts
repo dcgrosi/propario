@@ -538,11 +538,10 @@ export const de: Messages = {
     answerTable: (products, reqs) =>
       `Ihre Antwort hat ${[products && `${products} ${products === 1 ? 'Produkt' : 'Produkte'}`, reqs && `${reqs} ${reqs === 1 ? 'Anforderung' : 'Anforderungen'}`].filter(Boolean).join(' und ')} in Tabellen.`,
     problem: {
-      key: 'Dein Anbieter hat den API-Schlüssel nicht angenommen – vielleicht wurde er gelöscht. Prüf ihn unter Einstellungen → Deine KI.',
+      key: 'Dein Anbieter hat den API-Schlüssel abgelehnt. Prüf ihn unter Einstellungen → Deine KI.',
       model: 'Dein Anbieter bietet dieses Modell für deinen Schlüssel nicht an. Wähl unter Einstellungen → Deine KI ein anderes.',
-      credit:
-        'Dein API-Konto hat kein Guthaben. Ein ChatGPT- oder Claude-Abo enthält die API nicht: Lade unter „Billing“ bei deinem Anbieter Guthaben auf – oder nutze „Frage kopieren“ in „Finden und fragen“, das klappt mit jedem Abo.',
-      rate: 'Zu viel auf einmal für das Minuten-Limit deines API-Kontos – neue Konten starten niedrig. Warte eine Minute oder stell deine eigene Frage: Sie braucht weniger als eine Websuche.',
+      credit: 'Dein API-Guthaben ist leer. Lade es beim Anbieter auf oder kopiere in „Finden und fragen“ die Frage – ohne API-Konto.',
+      rate: 'Dein API-Minutenlimit ist erreicht. Warte eine Minute.',
       busy: 'Deine KI ist gerade überlastet. Versuch es gleich noch einmal.',
       request: 'Deine KI konnte mit dieser Anfrage nichts anfangen.',
       limit: 'Dein Anbieter hat abgelehnt: Ein Limit deines API-Kontos ist erreicht.',
