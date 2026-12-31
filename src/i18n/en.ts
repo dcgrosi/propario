@@ -976,6 +976,7 @@ export const en = {
       n > 1
         ? `Product picture, ${n} pictures – open large. Paste or drop an image here to add one.`
         : 'Product picture – open large. Paste or drop an image here to add one.',
+    openGalleryViewOnly: (n: number) => (n > 1 ? `Product picture, ${n} pictures – open large.` : 'Product picture – open large.'),
     addFurther: 'Add picture',
     addFurtherHint: 'Add another picture – a dimension drawing helps most. Ctrl+V in the details or dropping adds one too.',
     reload: 'Update picture',

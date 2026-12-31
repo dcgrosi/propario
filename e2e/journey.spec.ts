@@ -2251,6 +2251,19 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   await thumb.click()
   await expect(g.locator('dialog.drawer .pimg-slide img').first()).toBeVisible()
   await expect(g.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)
+  // Pasting a picture does nothing for a viewer: no new picture, no error, and the
+  // stage does not invite her to paste or drop one.
+  const slides = await g.locator('.pimg-slide').count()
+  await expect(g.locator('.pimg-stage')).not.toHaveAttribute('aria-label', /Paste or drop/)
+  const ignored = await g.locator('dialog.drawer').evaluate((el, b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }))
+    return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, png(400, 200).toString('base64'))
+  expect(ignored).toBe(true)
+  await expect(g.locator('.pimg-slide')).toHaveCount(slides)
+  await expect(g.locator('.pimg-error')).toHaveCount(0)
   await g.locator('.pimg-stage').click()
   await expect(g.locator('dialog.gallery')).toBeVisible()
   await expect(g.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)

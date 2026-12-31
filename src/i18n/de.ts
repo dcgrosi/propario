@@ -978,6 +978,7 @@ export const de: Messages = {
       n > 1
         ? `Produktbild, ${n} Bilder – groß öffnen. Ein Bild hier einfügen oder hineinziehen fügt es hinzu.`
         : 'Produktbild – groß öffnen. Ein Bild hier einfügen oder hineinziehen fügt es hinzu.',
+    openGalleryViewOnly: (n) => (n > 1 ? `Produktbild, ${n} Bilder – groß öffnen.` : 'Produktbild – groß öffnen.'),
     addFurther: 'Bild hinzufügen',
     addFurtherHint: 'Ein weiteres Bild hinzufügen – am meisten hilft eine Maßzeichnung. Strg+V in den Details oder Hineinziehen fügt auch eins hinzu.',
     reload: 'Bild aktualisieren',

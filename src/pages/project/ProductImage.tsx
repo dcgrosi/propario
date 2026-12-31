@@ -101,6 +101,7 @@ export function ProductImage({
   }
   /** A pasted or dropped picture is always added – the first one becomes the main picture. */
   const take = (dt: DataTransfer | null) => {
+    if (!canEdit) return false
     const got = imageFromTransfer(dt)
     if (!got) return false
     void run(async () => addPicture(p, 'file' in got ? got.file : (await fetchRemoteImage(got.url)).blob))
@@ -312,11 +313,11 @@ export function ProductImage({
         }}
         role="group"
         aria-roledescription={pictures.length > 1 ? 'carousel' : undefined}
-        aria-label={src ? m.image.openGallery(pictures.length) : m.image.dropLabel}
+        aria-label={src ? (canEdit ? m.image.openGallery(pictures.length) : m.image.openGalleryViewOnly(pictures.length)) : canEdit ? m.image.dropLabel : name}
         aria-busy={busy || page === 'reading'}
         onDragOver={(e) => {
           e.preventDefault()
-          setOver(true)
+          if (canEdit) setOver(true)
         }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => {
@@ -340,9 +341,9 @@ export function ProductImage({
           </div>
         ) : ask ? (
           <PageStep href={link} refused={page === 'refused'} onSetup={() => setSetup(true)} onBrickset={onBrickset} />
-        ) : (
+        ) : canEdit ? (
           <span className="pimg-hint">{m.image.dropHint}</span>
-        )}
+        ) : null}
         {/* With a mouse: quiet arrows at the edges; a finger swipes, the keyboard uses ← →. */}
         {pictures.length > 1 && (
           <>
